@@ -28,6 +28,7 @@ from cpra.mp.data.visualizations.base import (
     is_grid_cell_ids,
 )
 from cpra.mp.data.visualizations.colors import MAP_SELECTION, MAP_SELECTION_OVERFLOW
+from cpra.mp.data.visualizations.dimension_line import DimensionLine, chartable_dimensions
 from cpra.mp.data.visualizations.map import (
     GRID_DOMAIN_AREA,
     GRID_LABEL_CELL_PX,
@@ -552,3 +553,74 @@ class TestGridLabelZoom:
         viz = Map(**ANNUAL_VECTOR)
         assert viz.grid_label_zoom == GRID_LABEL_DEFAULT_ZOOM
         assert self._label_layer(viz)["minzoom"] == GRID_LABEL_DEFAULT_ZOOM
+
+
+class TestDimensionLine:
+    """`DimensionLine` -- a dataset's values across every value of one dimension, which is
+    what the portal's map hover chart draws (CLARA damage across AEPs)."""
+
+    DAMAGE: ClassVar[dict] = {
+        "variable": "damage",
+        "grid": "clara_grid_cell_v001",
+        "time_unit": "decadal",
+        "grid_cell": "8",
+        "model_group_id": [500],
+        "calendar_year": [2040],
+    }
+
+    @staticmethod
+    def _data_url(viz):
+        return viz.chart().to_dict()["data"]["url"]
+
+    def test_chartable_dimensions_exclude_time_and_the_dataset(self):
+        dims = chartable_dimensions("damage", "clara_grid_cell_v001", "decadal")
+        assert "aep" in dims
+        assert not {"calendar_year", "calendar_day", "variable", "grid", "time_unit", "model"} & set(dims)
+
+    def test_the_x_dimension_filter_is_left_off_the_data_url(self):
+        url = self._data_url(DimensionLine(**self.DAMAGE, x_dimension="aep", aep=[1.0]))
+        assert "aep=" not in url
+        assert "select=calendar_year%2Cgrid_cell%2Cvalue%2Caep" in url
+        assert "x_dimension" not in url
+
+    def test_other_filters_are_kept(self):
+        url = self._data_url(DimensionLine(**self.DAMAGE, x_dimension="aep"))
+        assert "model_group_id=500" in url
+        assert "calendar_year=2040" in url
+
+    def test_the_x_axis_is_in_the_dimensions_own_order(self):
+        layer = DimensionLine(**self.DAMAGE, x_dimension="aep").chart().to_dict()["layer"][0]
+        assert layer["encoding"]["x"]["sort"] == ["0.1", "0.2", "1", "2", "10", "20"]
+
+    def test_a_compared_dimension_takes_a_stroke_channel(self):
+        layer = DimensionLine(**self.DAMAGE, x_dimension="aep", asset_type=[1, 2]).chart().to_dict()["layer"][0]
+        assert layer["encoding"]["strokeDash"]["field"] == "asset_type"
+
+    def test_a_single_grid_cell_has_no_legend(self):
+        layer = DimensionLine(**self.DAMAGE, x_dimension="aep").chart().to_dict()["layer"][0]
+        assert layer["encoding"]["color"]["legend"] is None
+
+    def test_several_grid_cells_keep_their_legend(self):
+        params = {**self.DAMAGE, "grid_cell": "8,9"}
+        layer = DimensionLine(**params, x_dimension="aep").chart().to_dict()["layer"][0]
+        assert "legend" not in layer["encoding"]["color"]
+
+    def test_a_missing_x_dimension_is_rejected(self):
+        with pytest.raises(RequestError, match="requires an x_dimension"):
+            DimensionLine(**self.DAMAGE).validate()
+
+    @pytest.mark.parametrize("dimension", ["calendar_year", "grid_cell", "variable", "storm_id"])
+    def test_a_dimension_the_dataset_cannot_chart_is_rejected(self, dimension):
+        with pytest.raises(RequestError, match="is not a dimension of 'damage'"):
+            DimensionLine(**self.DAMAGE, x_dimension=dimension).validate()
+
+    def test_a_collapsed_x_dimension_is_rejected(self):
+        viz = DimensionLine(
+            **{**self.DAMAGE, "model_group_id": [500, 501]},
+            x_dimension="model_group_id",
+            analysis="diff",
+            dimension="model_group_id",
+            order="asc",
+        )
+        with pytest.raises(RequestError, match="collapses model_group_id"):
+            viz.validate()

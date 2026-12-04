@@ -155,21 +155,28 @@ class TestVisualizations:
             "species-stacked-bar",
             "map",
             "sediment-dynamics",
+            "dimension-line",
         } <= names
 
     def test_each_entry_declares_a_type(self, client):
         for viz in client.get("/v1/visualizations.json").json():
             assert viz["type"] in ("dataset", "custom")
 
-    def test_only_the_map_declares_no_time_axis(self, client):
+    def test_only_the_map_and_dimension_line_declare_no_time_axis(self, client):
         """What a client needs to not offer a chart for an analysis that collapses the time
         column (`DatasetVisualization.validate_time_axis` is the server-side half). Only
-        `map.py` states it; every other entry takes the model's `True` default, so this
-        pins that the default actually reaches the response rather than being dropped as
-        unset."""
+        `map.py` and `dimension_line.py` state it; every other entry takes the model's
+        `True` default, so this pins that the default actually reaches the response rather
+        than being dropped as unset."""
         by_name = {v["name"]: v["time_axis"] for v in client.get("/v1/visualizations.json").json()}
         assert by_name["map"] is False
-        assert {name for name, axis in by_name.items() if axis} == set(by_name) - {"map"}
+        assert {name for name, axis in by_name.items() if axis} == set(by_name) - {"map", "dimension-line"}
+
+    def test_only_dimension_line_declares_a_dimension_axis(self, client):
+        """What tells a client to offer an x-dimension picker and to leave that dimension's
+        filter off the request."""
+        by_name = {v["name"]: v["dimension_axis"] for v in client.get("/v1/visualizations.json").json()}
+        assert {name for name, axis in by_name.items() if axis} == {"dimension-line"}
 
     def test_only_sediment_dynamics_declares_an_implied_analysis(self, client):
         """The other half of what a client needs to not offer a broken combination. A chart

@@ -136,6 +136,11 @@ class Visualization(BaseModel):
     # this field the only way to know which chart implies an analysis is to un-hyphenate
     # its name and hope, which is a coincidence rather than a contract.
     analysis: str | None = None
+    # Whether this visualization plots a dimension other than time on its x axis, named by
+    # the `x_dimension` render option (`visualizations/dimension_line.py`). A client offering
+    # it has to let the reader pick that dimension, and must leave the dimension's own filter
+    # off the request, since the chart draws every value of it.
+    dimension_axis: bool = False
 
 
 class CatalogOutput(BaseModel):
@@ -261,6 +266,9 @@ class VisualizationQuery(DataQuery):
     height: int = 400
     start_date: date | None = None
     width: int = 600
+    # The dimension a `dimension_axis` visualization puts on its x axis (`aep`, ...).
+    # Not named `dimension`, which is `diff`'s own parameter.
+    x_dimension: str | None = None
 
     # Map-specific parameters
     show_projects: bool = True
