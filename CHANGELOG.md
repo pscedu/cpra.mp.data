@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.60.0](https://github.com/pscedu/cpra.mp.data/compare/v0.59.0...v0.60.0) (2026-12-04)
+
+
+### Features
+
+* **map:** use grid cell count to set line and label zoom levels ([32364b9](https://github.com/pscedu/cpra.mp.data/commit/32364b9bcee1cc1fdadb3682ce83a9381204c6b8))
+* **visualizations:** add flexible dimension line chart ([9250b8a](https://github.com/pscedu/cpra.mp.data/commit/9250b8aaa4027124be7050878d859b639d6c2080))
+* **visualizations:** add subtitle to difference charts ([9c4f02f](https://github.com/pscedu/cpra.mp.data/commit/9c4f02fa470e1a9006c1a33b2163d11f3813fd22))
+
+
+### Bug Fixes
+
+* **scripts:** coalesce dense features in tiles ([718410b](https://github.com/pscedu/cpra.mp.data/commit/718410bfa95e3d0241cb435d65afe441f4c5fbd7))
+
 ## [0.59.0](https://github.com/pscedu/cpra.mp.data/compare/v0.58.1...v0.59.0) (2026-11-17)
 
 
