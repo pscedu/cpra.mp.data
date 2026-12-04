@@ -11,6 +11,7 @@ drew the same grid cell with.
 The stacked bars have their own file, `test_stacked_bar.py`.
 """
 
+import math
 from typing import ClassVar
 
 import pytest
@@ -19,6 +20,7 @@ from rasterio.warp import transform
 from shapely.geometry import box
 
 from cpra.mp.data.analysis.request.errors import RequestError
+from cpra.mp.data.grids import GRIDS
 from cpra.mp.data.visualizations.base import (
     DatasetVisualization,
     analysis_chain,
@@ -26,7 +28,15 @@ from cpra.mp.data.visualizations.base import (
     is_grid_cell_ids,
 )
 from cpra.mp.data.visualizations.colors import MAP_SELECTION, MAP_SELECTION_OVERFLOW
-from cpra.mp.data.visualizations.map import Map
+from cpra.mp.data.visualizations.map import (
+    GRID_DOMAIN_AREA,
+    GRID_LABEL_CELL_PX,
+    GRID_LABEL_DEFAULT_ZOOM,
+    GRID_LINE_CELL_PX,
+    GRID_LINE_FADE_ZOOMS,
+    METERS_PER_PIXEL_Z0,
+    Map,
+)
 from cpra.mp.data.visualizations.sediment_dynamics import SedimentDynamics
 from cpra.mp.data.visualizations.species_stacked_bar import SpeciesStackedBar
 from cpra.mp.data.visualizations.stacked_bar import StackedBar
@@ -480,3 +490,65 @@ class TestMapBaseStyle:
     def test_the_sprite_is_named(self):
         style = Map(**ANNUAL_VECTOR).get_base_style()
         assert style["sprite"] == "https://api.mpdp.coastal.la.gov/tiles/sprite/basemap_mp2023"
+
+
+class TestGridLineZoom:
+    """Grid lines fade in once a grid's cells are big enough on screen to hold them, at a
+    zoom worked out from the grid's cell count rather than set per grid."""
+
+    def _line_paint(self, viz):
+        layers = viz.vector_layers("data-layer", "data", line_zoom=viz.grid_line_zoom)
+        return next(layer for layer in layers if layer["id"] == "data-layer-line")["paint"]
+
+    def test_lines_are_full_where_a_cell_reaches_the_pixel_threshold(self):
+        zoom = Map(**ANNUAL_VECTOR).grid_line_zoom
+        cell_size = math.sqrt(GRID_DOMAIN_AREA / GRIDS["ecoregion_v001"].id_count)
+        assert cell_size * 2**zoom / METERS_PER_PIXEL_Z0 == pytest.approx(GRID_LINE_CELL_PX)
+
+    def test_four_times_the_cells_is_one_zoom_later(self, monkeypatch):
+        grid = GRIDS["ecoregion_v001"]
+        coarse = Map(**ANNUAL_VECTOR).grid_line_zoom
+        monkeypatch.setattr(grid, "id_count", grid.id_count * 4)
+        assert Map(**ANNUAL_VECTOR).grid_line_zoom == pytest.approx(coarse + 1)
+
+    def test_the_lines_fade_in_before_it_then_ramp_after(self):
+        viz = Map(**ANNUAL_VECTOR)
+        z = viz.grid_line_zoom
+        paint = self._line_paint(viz)
+        assert paint["line-opacity"][3:] == [z - GRID_LINE_FADE_ZOOMS, 0, z, 1]
+        assert paint["line-width"][3:] == [z, 0.5, z + 6, 3]
+        assert paint["line-color"][3:] == [z, "#DDDDDD", z + 6, "#666666"]
+
+    def test_with_no_cell_count_the_lines_keep_the_fixed_ramp(self, monkeypatch):
+        monkeypatch.setattr(GRIDS["ecoregion_v001"], "id_count", None)
+        viz = Map(**ANNUAL_VECTOR)
+        assert viz.grid_line_zoom is None
+        paint = self._line_paint(viz)
+        assert "line-opacity" not in paint
+        assert paint["line-width"] == viz.linear_zoom(0.5, 3)
+
+    def test_a_raster_grid_has_no_lines_to_place(self):
+        assert Map(**ANNUAL_RASTER).grid_line_zoom is None
+
+
+class TestGridLabelZoom:
+    """Grid labels appear once a grid's cells are big enough on screen to hold one, at a
+    zoom worked out from the grid's cell count the same way as the lines'."""
+
+    def _label_layer(self, viz):
+        layers = viz.vector_layers("data-layer", "data", label_zoom=viz.grid_label_zoom)
+        return next(layer for layer in layers if layer["id"] == "data-layer-label")
+
+    def test_labels_show_where_a_cell_reaches_the_pixel_threshold(self):
+        viz = Map(**ANNUAL_VECTOR)
+        assert viz.grid_label_zoom == pytest.approx(viz.grid_cell_zoom(GRID_LABEL_CELL_PX))
+        assert viz.grid_label_zoom == pytest.approx(
+            viz.grid_line_zoom + math.log2(GRID_LABEL_CELL_PX / GRID_LINE_CELL_PX)
+        )
+        assert self._label_layer(viz)["minzoom"] == viz.grid_label_zoom
+
+    def test_with_no_cell_count_labels_keep_the_default_zoom(self, monkeypatch):
+        monkeypatch.setattr(GRIDS["ecoregion_v001"], "id_count", None)
+        viz = Map(**ANNUAL_VECTOR)
+        assert viz.grid_label_zoom == GRID_LABEL_DEFAULT_ZOOM
+        assert self._label_layer(viz)["minzoom"] == GRID_LABEL_DEFAULT_ZOOM

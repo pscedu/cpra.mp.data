@@ -1,3 +1,4 @@
+import math
 from functools import cached_property
 from typing import Any, ClassVar, final
 from urllib.parse import quote, urlencode
@@ -25,6 +26,23 @@ SELECTION_EXPR = ["get", ["to-string", ["id"]], ["global-state", "selectionColor
 # transparent over land -- `lnd_conf_chng`'s "stays land" -- shows this through, so its key
 # swatch names this color in `legends.csv`'s `key_color`.
 BASEMAP_LAND_COLOR = "#d6d6d6"
+
+
+# Grid lines are drawn once a grid's cells are about this many pixels across, fading in
+# from nothing over the `GRID_LINE_FADE_ZOOMS` zoom levels before. Below that they would only
+# grey out the fill. A cell's size is the side of a square with `GRID_DOMAIN_AREA` divided
+# evenly among the grid's cells -- generous for a grid whose cells crowd into towns (CLARA
+# grid cells come out near 1 km against a 141 m median), which this threshold allows for.
+GRID_LINE_CELL_PX = 32
+GRID_LINE_FADE_ZOOMS = 2
+# Grid labels likewise appear once cells are about this many pixels across: room for a label
+# in a typical cell, with collision detection dropping those that still overlap. A grid
+# with no cell count shows them from `GRID_LABEL_DEFAULT_ZOOM`.
+GRID_LABEL_CELL_PX = 64
+GRID_LABEL_DEFAULT_ZOOM = 9
+# The model domain, in square meters: about 620 x 250 km, as `morph_pixel_v001`'s bounds.
+GRID_DOMAIN_AREA = 1.5e11
+METERS_PER_PIXEL_Z0 = 40075016.686 * math.cos(math.radians(30)) / 512
 
 
 def _key_color(break_point: dict[str, Any]) -> str:
@@ -532,6 +550,28 @@ class Map(DatasetVisualization):
         """
         return [{"type": "raster", "id": layer_id, "source": source_id}]
 
+    def grid_cell_zoom(self, cell_px: float) -> float | None:
+        """The zoom at which this grid's cells reach `cell_px` across. Derived from the
+        grid's cell count rather than set per grid, so a new grid needs no tuning. `None`
+        for a raster grid, or a vector grid whose cell count `grids.csv` doesn't give.
+        """
+        id_count = getattr(self.grid, "id_count", None)
+        if not id_count:
+            return None
+        cell_size = math.sqrt(GRID_DOMAIN_AREA / id_count)
+        return math.log2(cell_px * METERS_PER_PIXEL_Z0 / cell_size)
+
+    @cached_property
+    def grid_line_zoom(self) -> float | None:
+        """The zoom at which this grid's lines are fully drawn (`grid_cell_zoom`)."""
+        return self.grid_cell_zoom(GRID_LINE_CELL_PX)
+
+    @cached_property
+    def grid_label_zoom(self) -> float:
+        """The zoom from which this grid's labels are shown (`grid_cell_zoom`)."""
+        zoom = self.grid_cell_zoom(GRID_LABEL_CELL_PX)
+        return GRID_LABEL_DEFAULT_ZOOM if zoom is None else zoom
+
     def vector_layers(
         self,
         layer_id: str,
@@ -539,6 +579,8 @@ class Map(DatasetVisualization):
         fill_color: list = COLOR_OBJECT_EXPR,
         line_colors: tuple[str, str] = ("#DDDDDD", "#666666"),
         line_widths: tuple[float, float] = (0.5, 3),
+        line_zoom: float | None = None,
+        label_zoom: float = GRID_LABEL_DEFAULT_ZOOM,
         show_grid_labels: bool = False,
         show_grid_lines: bool = False,
     ) -> list[dict[str, Any]]:
@@ -550,12 +592,28 @@ class Map(DatasetVisualization):
             fill_color: MapLibre expression for the fill color.
             line_colors: Tuple of (min_zoom_color, max_zoom_color).
             line_widths: Tuple of (min_zoom_width, max_zoom_width).
+            line_zoom: Zoom at which grid lines are fully drawn (`grid_line_zoom`): they
+                fade in over the `GRID_LINE_FADE_ZOOMS` before it, then ramp from the min
+                to the max color and width over the 6 after. `None` keeps the fixed
+                `linear_zoom` ramp, with lines drawn at every zoom.
+            label_zoom: Zoom from which grid labels are shown (`grid_label_zoom`).
             show_grid_labels: Whether to show grid labels.
             show_grid_lines: Whether to show grid lines.
 
         Returns:
             A list of layer definitions for fill, line, selected, and label.
         """
+        if line_zoom is None:
+            line_paint = {"line-color": self.linear_zoom(*line_colors), "line-width": self.linear_zoom(*line_widths)}
+        else:
+            zoom = ["interpolate", ["linear"], ["zoom"]]
+            line_paint = {
+                "line-color": [*zoom, line_zoom, line_colors[0], line_zoom + 6, line_colors[1]],
+                # Faded rather than narrowed to nothing: MapLibre's antialiasing draws a line
+                # under a pixel wide about as visibly as a one-pixel line.
+                "line-opacity": [*zoom, line_zoom - GRID_LINE_FADE_ZOOMS, 0, line_zoom, 1],
+                "line-width": [*zoom, line_zoom, line_widths[0], line_zoom + 6, line_widths[1]],
+            }
         return [
             {
                 "id": f"{layer_id}-fill",
@@ -572,10 +630,7 @@ class Map(DatasetVisualization):
                 "source": source_id,
                 "source-layer": "boundary",
                 "layout": {"visibility": "visible" if show_grid_lines else "none"},
-                "paint": {
-                    "line-color": self.linear_zoom(*line_colors),
-                    "line-width": self.linear_zoom(*line_widths),
-                },
+                "paint": line_paint,
             },
             {
                 "id": f"{layer_id}-selected",
@@ -597,7 +652,7 @@ class Map(DatasetVisualization):
                 "type": "symbol",
                 "source": source_id,
                 "source-layer": "label",
-                "minzoom": 9,
+                "minzoom": label_zoom,
                 "layout": {
                     "text-field": ["get", "label"],
                     "text-offset": [0, 0],
@@ -950,6 +1005,8 @@ class Map(DatasetVisualization):
                 layer_id="data-layer",
                 source_id="data",
                 fill_color=fill_color,
+                line_zoom=self.grid_line_zoom,
+                label_zoom=self.grid_label_zoom,
                 show_grid_labels=show_grid_labels,
                 show_grid_lines=show_grid_lines,
             )
