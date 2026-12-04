@@ -200,6 +200,7 @@ def resolve_analysis(
         result_kind=analysis.result_kind,
         collapsed_dimensions=analysis.collapsed_dimensions,
         title_suffix=analysis.title_suffix,
+        title_details=analysis.title_details,
     )
 
 
@@ -302,6 +303,7 @@ def resolve_analysis_chain(
     )
     pipeline = resolved.pipeline
     title_suffix = resolved.title_suffix
+    title_details = resolved.title_details
     legend = resolved.legend
     result_kind = resolved.result_kind
     collapsed = set(resolved.collapsed_dimensions)
@@ -333,6 +335,7 @@ def resolve_analysis_chain(
             ) from exc
         collapsed.add(dim)
         title_suffix += stage.title_suffix
+        title_details += stage.title_details
         # See the docstring's legend paragraph. `result_kind` here is still the running
         # one, i.e. what this stage was handed.
         if stage.legend:
@@ -348,4 +351,5 @@ def resolve_analysis_chain(
         result_kind=result_kind,
         collapsed_dimensions=default_collapsed_dimensions(pipeline),
         title_suffix=title_suffix,
+        title_details=title_details,
     )

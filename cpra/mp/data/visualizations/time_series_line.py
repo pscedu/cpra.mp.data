@@ -103,7 +103,7 @@ class TimeSeriesLine(DatasetVisualization):
             )
             .mark_line()
             .encode(*main_line_encodings)
-            .properties(title=self.title, width=chart_width)
+            .properties(title=self.title_params, width=chart_width)
         )
 
         points = main_line.mark_point().encode(opacity=when_near.then(alt.value(1)).otherwise(alt.value(0)))

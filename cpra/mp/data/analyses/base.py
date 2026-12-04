@@ -517,6 +517,12 @@ class Analysis:
         return ""
 
     @property
+    def title_details(self) -> tuple[str, ...]:
+        """Lines too long for the title itself -- e.g. which two values a difference
+        subtracts -- that a chart shows as its subtitle."""
+        return ()
+
+    @property
     def collapsed_dimensions(self) -> frozenset[str]:
         return default_collapsed_dimensions(self.pipeline())
 
@@ -534,3 +540,4 @@ class ResolvedAnalysis:
     result_kind: str
     collapsed_dimensions: frozenset[str]
     title_suffix: str
+    title_details: tuple[str, ...] = ()

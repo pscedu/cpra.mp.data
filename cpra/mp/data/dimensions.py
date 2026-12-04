@@ -78,6 +78,16 @@ class Dimension:
         """Cast a value to this dimension's data type."""
         return None if value is None else pl.select(pl.lit(value).cast(self.dtype)).item()
 
+    def value_label(self, value):
+        """The display label for one of this dimension's values, or the value itself for a
+        dimension (or value) the structure CSV gives no label for."""
+        value = self.cast(value)
+        if self.values is not None:
+            labels = self.values.filter(pl.col("value").cast(self.dtype) == value)["label"]
+            if len(labels) and labels[0] is not None:
+                return labels[0]
+        return str(value)
+
     def validate_dtype(self, series):
         """Validate that a Polars series has the expected data type."""
 

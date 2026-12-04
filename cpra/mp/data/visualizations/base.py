@@ -774,6 +774,30 @@ class DatasetVisualization:
         prefix = f"{self.time_unit.title()} " if self.time_unit else ""
         return f"{prefix}{title}{self.difference_suffix}"
 
+    @property
+    def title_params(self):
+        """`title` plus the analysis's `title_details` (which two values a difference
+        subtracts) as a subtitle, or just `title` when there are none.
+
+        A value label can run past 70 characters, so both lines are truncated with an
+        ellipsis at the chart's width rather than left to overflow a small container. That
+        width is read live from the page (`containerSize`, less the embed's padding), not
+        fixed here: the portal resizes a chart in place without refetching its spec, and the
+        `width` signal is only the plot area once autosize has fit it -- too narrow, since
+        the title is centered over the whole chart (`frame="bounds"`), axis and legend
+        included. `width` is the fallback where there is no page, e.g. a headless render.
+        """
+        resolved = self.resolved_analysis
+        details = resolved.title_details if resolved is not None else ()
+        if not details:
+            return self.title
+        return alt.TitleParams(
+            text=self.title,
+            subtitle=list(details),
+            frame="bounds",
+            limit=alt.ExprRef("containerSize()[0] ? containerSize()[0] - padding.left - padding.right : width"),
+        )
+
     @cached_property
     def variable_label(self):
         """Get the variable label and unit.

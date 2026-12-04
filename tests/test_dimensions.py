@@ -88,6 +88,19 @@ class TestValidationExpressions:
         assert results["test_dim_values"].to_list() == [True, True, False]
 
 
+class TestValueLabel:
+    def test_a_labeled_value_is_its_label(self):
+        dim = make_dimension(values=pl.DataFrame({"value": ["10", "20"], "label": ["Ten", "Twenty"]}))
+        assert dim.value_label(20) == "Twenty"
+
+    def test_an_unlabeled_dimension_is_the_value_itself(self):
+        assert make_dimension().value_label("2070") == "2070"
+
+    def test_a_value_missing_from_the_list_is_the_value_itself(self):
+        dim = make_dimension(values=pl.DataFrame({"value": ["10"], "label": ["Ten"]}))
+        assert dim.value_label(30) == "30"
+
+
 class TestPartitionProperty:
     def test_dataset_dimensions_always_partition(self):
         assert make_dimension(type="dataset").partition is True

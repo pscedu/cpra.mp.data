@@ -255,6 +255,33 @@ class TestTimeSeriesLineColorScale:
         assert len(scale["range"]) == len(scale["domain"]) == 2
 
 
+class TestDifferenceSubtitle:
+    """A difference chart names the two values it subtracts under its title, truncated at
+    the plot width -- value labels are long enough to overrun a small container."""
+
+    DIFF: ClassVar[dict] = {
+        "analysis": "diff",
+        "dimension": "model_group_id",
+        "order": "desc",
+        "model_group_id": [705, 706],
+    }
+
+    def _title(self, cls, **kwargs):
+        spec = cls(**ANNUAL_VECTOR, grid_cell="1,2", **kwargs).chart().to_dict()
+        # A difference chart leads with its zero rule, which has no title of its own.
+        return next(layer["title"] for layer in spec["layer"] if "title" in layer)
+
+    @pytest.mark.parametrize("cls", [TimeSeriesLine, StackedBar])
+    def test_a_difference_is_subtitled_with_its_operands(self, cls):
+        title = self._title(cls, **self.DIFF)
+        assert title["text"].endswith(" Difference")
+        assert title["subtitle"] == ["Plan Implementation Scenario: 706 − 705"]
+        assert "containerSize()" in title["limit"]["expr"]
+
+    def test_no_analysis_keeps_a_plain_title(self):
+        assert isinstance(self._title(TimeSeriesLine), str)
+
+
 class TestDataSourceParse:
     """Vega-Lite needs the CSV field types up front; a raster grid's coordinate label is not
     a number, but a vector grid's cell ID always is."""

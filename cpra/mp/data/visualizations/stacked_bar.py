@@ -198,7 +198,7 @@ class StackedBar(DatasetVisualization):
                 self.order_channel,
                 *self.series_channels,
             )
-            .properties(title=self.title, width=self.chart_width)
+            .properties(title=self.title_params, width=self.chart_width)
         )
 
         nearest = alt.selection_point("hover", nearest=True, on="pointerover", fields=[self.time_field], empty=False)

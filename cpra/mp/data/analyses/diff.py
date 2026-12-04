@@ -22,6 +22,7 @@ from cpra.mp.data.analyses.base import (
     selection_filter_where,
 )
 from cpra.mp.data.analysis.request.pipeline import parse_pipeline
+from cpra.mp.data.dimensions import DIMENSIONS
 
 
 class Difference(Analysis):
@@ -138,3 +139,14 @@ class Difference(Analysis):
     @property
     def title_suffix(self) -> str:
         return " Difference"
+
+    @property
+    def title_details(self) -> tuple[str, ...]:
+        """Which value is subtracted from which, e.g. "Year: 2070 − 2025" --
+        `order="asc"` is the earlier minus the later, the portal's "A - B"."""
+        dim = self.parameters.dimension
+        values = sorted(normalized_filter_values(dim, self.filters[dim]))
+        if self.parameters.order == "desc":
+            values.reverse()
+        labels = [DIMENSIONS[dim].value_label(v) for v in values]
+        return (f"{DIMENSIONS[dim].label}: {' − '.join(labels)}",)

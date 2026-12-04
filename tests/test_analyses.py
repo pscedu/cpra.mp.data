@@ -384,6 +384,7 @@ class TestResolveAnalysisContract:
         assert result.result_kind == "difference"
         assert result.collapsed_dimensions == frozenset({"calendar_year"})
         assert result.title_suffix == " Difference"
+        assert result.title_details == ("Year: 2030 − 2040",)
 
 
 class TestResolveOverADateDimension:
@@ -559,6 +560,8 @@ class TestChainedLegendResolution:
         )
         assert resolved.legend is None
         assert resolved.result_kind == "difference"
+        # The appended stage says what it subtracted, the same as when it leads.
+        assert resolved.title_details == ("Year: 2040 − 2050",)
         # Undifferenced, the same analysis still publishes the fraction's own legend.
         assert (
             resolve_analysis("lnd_conf", dataset=LND_TYPE_DATASET, filters={"model_group_id": 705}, params={}).legend
@@ -839,6 +842,11 @@ class TestDifferencePipeline:
         """
         _, pipeline = self._build("asc")
         assert not any(isinstance(step, ProjectStep) for step in pipeline.steps)
+
+    def test_title_details_name_the_subtraction_in_order(self):
+        """`asc` is the portal's "A - B": the earlier value minus the later."""
+        assert self._build("asc")[0].title_details == ("Year: 2030 − 2040",)
+        assert self._build("desc")[0].title_details == ("Year: 2040 − 2030",)
 
     def test_collapsed_dimensions_and_title_suffix(self):
         analysis, _ = self._build("asc")
