@@ -79,6 +79,8 @@ class SedimentDynamics(DatasetVisualization):
         # `BaseVisualization.request_items` (the route's decode) and by `__init__` below
         # (the data URLs this spec emits); no other visualization declares one.
         analysis = "sediment_dynamics"
+        # Two value axes and two legends beside a plot leave no plot in a compact chart.
+        supports_compact = False
 
     def __init__(self, request=None, **kwargs):
         # Forced into `self.params`, not merely defaulted, because `forward_query` is what

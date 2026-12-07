@@ -1,3 +1,4 @@
+import datetime as dt
 from functools import cached_property
 from urllib.parse import urlencode
 
@@ -10,6 +11,17 @@ from cpra.mp.data.grids import GRIDS
 from cpra.mp.data.utils import required_columns
 from cpra.mp.data.visualizations.colors import selection_color
 from cpra.mp.data.visualizations.display import display_unit, display_value_expr
+
+# Below this width a chart is drawn compact -- the map's hover popup asks for 352 px, every
+# chart panel for far more. See `DatasetVisualization.compact`.
+COMPACT_WIDTH = 500
+
+# A compact value axis's tick labels: SI-abbreviated from a thousand up (with "B", not d3's
+# "G", for billions -- these are mostly dollars), and otherwise trimmed of trailing zeros,
+# which is also what keeps a flat series at zero from labelling its one tick "0.000000".
+COMPACT_NUMBER_EXPR = (
+    "abs(datum.value) >= 1000 ? replace(format(datum.value, '~s'), 'G', 'B') : format(datum.value, '~r')"
+)
 
 
 def grid_cell_tokens(grid_cell):
@@ -176,6 +188,50 @@ class DatasetVisualization:
             else:
                 pairs.append((key, value))
         return pairs
+
+    @property
+    def compact(self):
+        """Whether this chart is drawn small enough to need a compact layout.
+
+        The map's hover popup is the case: 352 x 240 px, where a full axis title is clipped,
+        a legend takes half the width and a daily chart's overview strip leaves each panel
+        too short to read. A compact chart titles its value axis with the unit alone (the
+        chart title already names the variable), abbreviates its tick labels, puts its
+        legend underneath, and drops anything secondary -- see each chart's `chart`. Keyed
+        on the requested width, which is all the server knows of where a chart is going.
+        """
+        return self.width < COMPACT_WIDTH
+
+    @cached_property
+    def value_axis_title(self):
+        """The value axis title: `variable_label`, or just its unit when compact (`None` --
+        no title -- for a variable with none)."""
+        if not self.compact:
+            return self.variable_label
+        return display_unit(self.variable)
+
+    @property
+    def value_axis(self):
+        """The value axis: gridded, with abbreviated tick labels when compact."""
+        if self.compact:
+            return alt.Axis(grid=True, labelExpr=COMPACT_NUMBER_EXPR)
+        return alt.Axis(grid=True)
+
+    def date_range_filter(self, start_date, end_date):
+        """A filter keeping the days from `start_date` up to `end_date`, for a compact daily
+        chart that draws the range a full one would brush to, without the strip to brush on.
+
+        Filters on `calendar_day` as parsed rather than on the `date` each layer calculates
+        from it: this applies to the whole layer, before any layer's own transforms run.
+        `datetime()` is local time and month-from-zero, as is a `%Y-%m-%d`-parsed date. A
+        notebook may pass the dates as strings.
+        """
+
+        def vega_date(date):
+            date = dt.date.fromisoformat(str(date))
+            return f"datetime({date.year}, {date.month - 1}, {date.day})"
+
+        return f"datum.calendar_day >= {vega_date(start_date)} && datum.calendar_day < {vega_date(end_date)}"
 
     def chart(self):
         """Build the visualization using Altair."""
@@ -369,11 +425,27 @@ class DatasetVisualization:
         Apply this to the final, top-level chart object only (e.g. after a `&` concat) — a
         nested/intermediate layer's `properties(width=, height=)` is what actually gets fit,
         and putting autosize somewhere other than the top level has no effect.
+
+        A compact chart (see `compact`) also gets its legends underneath rather than beside
+        the plot, where they would take half of its width, in `compact_legend_columns`
+        columns.
         """
         autosize = alt.AutoSizeParams(type="fit-x" if is_concat else "fit", contains="padding")
+        if self.compact:
+            chart = chart.configure_legend(
+                orient="bottom",
+                direction="horizontal",
+                columns=self.compact_legend_columns,
+                labelLimit=max(self.width // self.compact_legend_columns - 30, 40),
+                titleLimit=self.width - 20,
+            )
         if is_concat:
             return chart.properties(autosize=autosize)
         return chart.properties(width=self.width, height=self.height, autosize=autosize)
+
+    # Columns of a compact chart's legend: two labels as long as a scenario's fit across
+    # the popup. `SpeciesStackedBar` has short species codes and fits more.
+    compact_legend_columns = 2
 
     @property
     def spec(self):
@@ -786,14 +858,16 @@ class DatasetVisualization:
         `width` signal is only the plot area once autosize has fit it -- too narrow, since
         the title is centered over the whole chart (`frame="bounds"`), axis and legend
         included. `width` is the fallback where there is no page, e.g. a headless render.
+
+        A compact chart's title is truncated the same way, details or not.
         """
         resolved = self.resolved_analysis
         details = resolved.title_details if resolved is not None else ()
-        if not details:
+        if not details and not self.compact:
             return self.title
         return alt.TitleParams(
             text=self.title,
-            subtitle=list(details),
+            subtitle=list(details) if details else alt.Undefined,
             frame="bounds",
             limit=alt.ExprRef("containerSize()[0] ? containerSize()[0] - padding.left - padding.right : width"),
         )

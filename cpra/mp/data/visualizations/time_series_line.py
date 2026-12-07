@@ -28,6 +28,9 @@ class TimeSeriesLine(DatasetVisualization):
         end_date = self.params.get("end_date", None) or dt.date(2026, 1, 1)
         initial_date_range = (start_date, end_date)
         is_daily = self.time_column == "calendar_day"
+        # A compact chart (the map's hover popup) has no room for the daily overview strip
+        # to brush on, so it draws the default date range on its own -- see below.
+        has_overview = is_daily and not self.compact
 
         # Which dimensions the resolved analysis's own pipeline already collapsed away
         # (e.g. `diff`'s two selected values of its own `dimension` param). A
@@ -59,7 +62,7 @@ class TimeSeriesLine(DatasetVisualization):
         # vconcat spec, so the summary strip's 60px plus a fixed allowance still has to be
         # subtracted from height by hand.
         chart_width = self.width
-        chart_height = max(self.height - 222, 50) if is_daily else self.height
+        chart_height = max(self.height - 222, 50) if has_overview else self.height
 
         nearest = alt.selection_point("hover", nearest=True, on="pointerover", fields=["date"], empty=False)
         when_near = alt.when(nearest)
@@ -72,8 +75,17 @@ class TimeSeriesLine(DatasetVisualization):
             {"grid_cell": self.grid_cells, "grid_cell_label": self.grid_cell_labels}
         ).with_row_index(name="grid_cell_label_idx")
 
+        value_extent = f"extent(pluck(data('{self.data_source.name}'), 'value'))"
+        # A compact chart has room for a tick a decade, or a month named in short.
+        time_axis = alt.Axis(grid=True)
+        if self.compact:
+            time_axis = (
+                alt.Axis(grid=True, format="%b")
+                if is_daily
+                else alt.Axis(grid=True, tickCount=alt.TimeIntervalStep(interval="year", step=10))
+            )
         main_line_encodings = [
-            alt.X("date:T", axis=alt.Axis(grid=True)).title(self.time_dimension.label),
+            alt.X("date:T", axis=time_axis).title(self.time_dimension.label),
             # `self.data_source.name`, not `self.variable.name`: the expression has to name
             # the Vega dataset this chart actually reads, and `get_data_source` names it
             # `variable or "value"` -- a result that folds several variables (or fixes its
@@ -81,15 +93,21 @@ class TimeSeriesLine(DatasetVisualization):
             # `self.variable` is `None` there and the source is called "value". Re-deriving
             # the name from the variable both crashed on that `None` and would have pointed
             # `data()` at a dataset that does not exist whenever the two disagreed.
-            alt.Y("value:Q", axis=alt.Axis(grid=True))
-            .title(self.variable_label)
-            .scale(domainMax=alt.expr(f"extent(pluck(data('{self.data_source.name}'), 'value'))[1]")),
+            #
+            # A series flat at zero would make that a `[0, 0]` domain, which draws its one
+            # tick as "0.000000"; it gets `[0, 1]` instead. (A maximum of zero over negative
+            # values is a real one, and is kept.)
+            alt.Y("value:Q", axis=self.value_axis)
+            .title(self.value_axis_title)
+            .scale(domainMax=alt.expr(f"{value_extent}[1] || ({value_extent}[0] ? 0 : 1)")),
             # Each series is colored as the map colors the grid cell it draws, rather than by
             # its position in the legend — see `grid_cell_colors`, which is why the palette
-            # isn't handed over whole.
+            # isn't handed over whole. One grid cell (a map hover) needs no key, and a legend
+            # would take a good part of a small chart's width.
             alt.Color("grid_cell_label:N")
             .title(self.grid.label)
-            .scale(domain=self.grid_cell_labels, range=self.grid_cell_colors),
+            .scale(domain=self.grid_cell_labels, range=self.grid_cell_colors)
+            .legend(None if len(self.grid_cells) == 1 else alt.Undefined),
         ] + [
             compare_channels[i](f"{dimension}:N").title(DIMENSIONS[dimension].label)
             for i, dimension in enumerate(compare_dimensions.keys())
@@ -106,7 +124,21 @@ class TimeSeriesLine(DatasetVisualization):
             .properties(title=self.title_params, width=chart_width)
         )
 
-        points = main_line.mark_point().encode(opacity=when_near.then(alt.value(1)).otherwise(alt.value(0)))
+        # A point is shown when hovered, and always when it has no neighbor in its series to
+        # draw a line to -- a series with a single year of data would otherwise be invisible.
+        series = ["grid_cell", *compare_dimensions]
+        points = (
+            main_line.transform_window(
+                previous_value="lag(value)", next_value="lead(value)", groupby=series, sort=[{"field": "date"}]
+            )
+            .mark_point(filled=True)
+            .encode(
+                opacity=when_near.then(alt.value(1))
+                .when("!isValid(datum.previous_value) && !isValid(datum.next_value)")
+                .then(alt.value(1))
+                .otherwise(alt.value(0))
+            )
+        )
 
         grid_cell_df = pl.DataFrame({"grid_cell": self.grid_cells}).with_row_index(name="grid_cell_idx")
         tooltips = [self.get_time_tooltip(self.time_column)] + [
@@ -161,7 +193,7 @@ class TimeSeriesLine(DatasetVisualization):
 
         viz = (alt.layer(*layer)).properties(width=chart_width, height=chart_height)
 
-        if is_daily:
+        if has_overview:
             brush = alt.selection_interval("date_range", encodings=["x"], value={"x": initial_date_range})
             viz = viz.transform_filter(brush)
             summary_line = (
@@ -173,5 +205,7 @@ class TimeSeriesLine(DatasetVisualization):
                 .add_params(brush)
             )
             viz = viz & summary_line
+        elif is_daily:
+            viz = viz.transform_filter(self.date_range_filter(start_date, end_date))
 
-        return self.size_to_container(viz, is_concat=is_daily)
+        return self.size_to_container(viz, is_concat=has_overview)

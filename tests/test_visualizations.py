@@ -624,3 +624,111 @@ class TestDimensionLine:
         )
         with pytest.raises(RequestError, match="collapses model_group_id"):
             viz.validate()
+
+
+class TestCompactLayout:
+    """A chart requested narrower than `COMPACT_WIDTH` -- the map's 352 x 240 hover popup --
+    is laid out to read at that size, and one requested at panel size is left as it was."""
+
+    HOVER: ClassVar[dict] = {"width": 352, "height": 240}
+    ANNUAL: ClassVar[dict] = {**ANNUAL_VECTOR, "grid_cell": "1"}
+    DAILY: ClassVar[dict] = {
+        "variable": "sal",
+        "grid": "hydro_compartment_v001",
+        "time_unit": "daily",
+        "grid_cell": "1",
+    }
+    DAMAGE: ClassVar[dict] = {
+        "variable": "damage",
+        "grid": "clara_grid_cell_v001",
+        "time_unit": "decadal",
+        "grid_cell": "8",
+        "model_group_id": [500],
+        "calendar_year": [2040],
+    }
+    VEG_SPECIES: ClassVar[dict] = {
+        "variable": "veg_species",
+        "grid": "veg_grid_cell_v001",
+        "time_unit": "annual",
+        "grid_cell": "-91.5,29.5",
+    }
+
+    @staticmethod
+    def _layer(spec, mark):
+        return next(layer for layer in spec["layer"] if layer["mark"]["type"] == mark)
+
+    def test_only_a_narrow_chart_is_compact(self):
+        assert TimeSeriesLine(**self.ANNUAL, **self.HOVER).compact
+        assert not TimeSeriesLine(**self.ANNUAL).compact
+
+    @pytest.mark.parametrize("cls", [TimeSeriesLine, StackedBar])
+    def test_the_value_axis_is_titled_with_the_unit_alone(self, cls):
+        spec = cls(**self.ANNUAL, **self.HOVER).chart().to_dict()
+        layer = self._layer(spec, "line" if cls is TimeSeriesLine else "bar")
+        assert layer["encoding"]["y"]["title"] == "mm/yr"
+        assert "labelExpr" in layer["encoding"]["y"]["axis"]
+
+    def test_a_variable_with_no_unit_has_no_value_axis_title(self):
+        spec = SpeciesStackedBar(**self.VEG_SPECIES, **self.HOVER).chart().to_dict()
+        assert self._layer(spec, "bar")["encoding"]["y"]["title"] is None
+
+    def test_a_full_size_chart_keeps_its_value_axis_title(self):
+        spec = TimeSeriesLine(**self.ANNUAL).chart().to_dict()
+        y = self._layer(spec, "line")["encoding"]["y"]
+        assert y["title"] == "Shallow Soil Factors (mm/yr)"
+        assert "labelExpr" not in y["axis"]
+
+    def test_legends_go_underneath(self):
+        spec = TimeSeriesLine(**self.ANNUAL, **self.HOVER).chart().to_dict()
+        assert spec["config"]["legend"]["orient"] == "bottom"
+        assert "legend" not in TimeSeriesLine(**self.ANNUAL).chart().to_dict()["config"]
+
+    def test_a_single_grid_cell_line_has_no_legend(self):
+        spec = TimeSeriesLine(**self.ANNUAL).chart().to_dict()
+        assert self._layer(spec, "line")["encoding"]["color"]["legend"] is None
+
+    def test_a_flat_series_at_zero_gets_a_domain(self):
+        spec = TimeSeriesLine(**self.ANNUAL).chart().to_dict()
+        domain_max = self._layer(spec, "line")["encoding"]["y"]["scale"]["domainMax"]["expr"]
+        assert domain_max.endswith("[1] || (extent(pluck(data('ssf'), 'value'))[0] ? 0 : 1)")
+
+    def test_a_point_with_no_neighbor_is_always_shown(self):
+        spec = TimeSeriesLine(**self.ANNUAL).chart().to_dict()
+        points = self._layer(spec, "point")
+        assert {w["op"] for w in points["transform"][-1]["window"]} == {"lag", "lead"}
+        assert "previous_value" in points["encoding"]["opacity"]["condition"][1]["test"]
+
+    @pytest.mark.parametrize("cls", [TimeSeriesLine, StackedBar])
+    def test_a_compact_daily_chart_has_no_overview(self, cls):
+        compact = cls(**self.DAILY, **self.HOVER).chart().to_dict()
+        assert "vconcat" not in compact
+        assert compact["autosize"]["type"] == "fit"
+        assert "datetime(2025, 0, 1)" in compact["transform"][-1]["filter"]
+        assert "vconcat" in cls(**self.DAILY).chart().to_dict()
+
+    def test_a_compact_annual_bar_labels_the_decades(self):
+        spec = StackedBar(**self.ANNUAL, **self.HOVER).chart().to_dict()
+        axis = self._layer(spec, "bar")["encoding"]["x"]["axis"]
+        assert "% 10 == 0" in axis["labelExpr"]
+        assert axis["labelAngle"] == 0
+
+    def test_long_dimension_labels_are_angled_when_compact(self):
+        spec = DimensionLine(**self.DAMAGE, x_dimension="asset_type", **self.HOVER).chart().to_dict()
+        assert spec["layer"][0]["encoding"]["x"]["axis"] == {"labelAngle": -40, "labelLimit": 80}
+        spec = DimensionLine(**self.DAMAGE, x_dimension="asset_type").chart().to_dict()
+        assert spec["layer"][0]["encoding"]["x"]["axis"] == {"labelAngle": 0}
+
+    def test_short_dimension_labels_stay_upright(self):
+        spec = DimensionLine(**self.DAMAGE, x_dimension="aep", **self.HOVER).chart().to_dict()
+        assert spec["layer"][0]["encoding"]["x"]["axis"] == {"labelAngle": 0}
+
+    def test_a_compact_species_legend_shows_codes(self):
+        spec = SpeciesStackedBar(**self.VEG_SPECIES, **self.HOVER).chart().to_dict()
+        legend = self._layer(spec, "bar")["encoding"]["color"]["legend"]
+        assert legend["labelExpr"].startswith("split(")
+        assert legend["title"] is None
+        assert spec["config"]["legend"]["columns"] == 5
+
+    def test_supports_compact_excludes_sediment_dynamics_alone(self):
+        assert SedimentDynamics.Meta.supports_compact is False
+        assert all(getattr(cls.Meta, "supports_compact", True) for cls in [TimeSeriesLine, StackedBar, DimensionLine])

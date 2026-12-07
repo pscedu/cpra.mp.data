@@ -43,6 +43,12 @@ class StackedBar(DatasetVisualization):
         return self.time_column == "calendar_day"
 
     @cached_property
+    def has_overview(self):
+        """Whether the daily brush strip is drawn: not in a compact chart, which has no room
+        for it and draws the default date range on its own instead."""
+        return self.is_daily and not self.compact
+
+    @cached_property
     def time_field(self):
         """The field the bars are keyed on.
 
@@ -96,14 +102,27 @@ class StackedBar(DatasetVisualization):
         daily/vconcat branch is the exception: autosize only fits width for a vconcat spec,
         so the summary strip's 60px plus a fixed allowance still has to be subtracted by
         hand."""
-        return max(self.height - 222, 50) if self.is_daily else self.height
+        return max(self.height - 222, 50) if self.has_overview else self.height
 
     @cached_property
     def x_encoding(self):
-        """The time axis, continuous for daily data and ordinal otherwise."""
-        x = alt.X(f"{self.time_field}:{'T' if self.is_daily else 'O'}", axis=alt.Axis(grid=True)).title(
-            self.time_dimension.label
-        )
+        """The time axis, continuous for daily data and ordinal otherwise.
+
+        An ordinal axis labels every year, which a compact chart has no room for: fifty
+        years of annual data is fifty rotated labels piled on each other. It labels the
+        decades instead, upright, unless there are few enough years to label them all. A
+        compact daily chart, which draws one year, names its months in short.
+        """
+        axis = alt.Axis(grid=True)
+        if self.compact and self.is_daily:
+            axis = alt.Axis(grid=True, format="%b")
+        elif self.compact:
+            axis = alt.Axis(
+                grid=True,
+                labelAngle=0,
+                labelExpr="length(domain('x')) <= 8 || datum.value % 10 == 0 ? datum.label : ''",
+            )
+        x = alt.X(f"{self.time_field}:{'T' if self.is_daily else 'O'}", axis=axis).title(self.time_dimension.label)
         return x if self.is_daily else x.scale(paddingInner=0, paddingOuter=0)
 
     def series_transforms(self, base):
@@ -194,7 +213,7 @@ class StackedBar(DatasetVisualization):
             base.mark_bar()
             .encode(
                 self.x_encoding,
-                alt.Y("value:Q").title(self.variable_label).stack("zero"),
+                alt.Y("value:Q", axis=self.value_axis).title(self.value_axis_title).stack("zero"),
                 self.order_channel,
                 *self.series_channels,
             )
@@ -214,7 +233,7 @@ class StackedBar(DatasetVisualization):
 
         viz = alt.layer(*layer).properties(width=self.chart_width, height=self.chart_height)
 
-        if self.is_daily:
+        if self.has_overview:
             # Show only the brushed date range in the main chart above, with a
             # compact monthly-mean overview strip below to select the range —
             # same pattern as TimeSeriesLine's daily brush/summary chart.
@@ -231,5 +250,12 @@ class StackedBar(DatasetVisualization):
                 .add_params(brush)
             )
             viz = viz & summary_bars
+        elif self.is_daily:
+            viz = viz.transform_filter(
+                self.date_range_filter(
+                    self.params.get("start_date", None) or dt.date(2025, 1, 1),
+                    self.params.get("end_date", None) or dt.date(2026, 1, 1),
+                )
+            )
 
-        return self.size_to_container(viz, is_concat=self.is_daily)
+        return self.size_to_container(viz, is_concat=self.has_overview)

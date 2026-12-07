@@ -141,6 +141,11 @@ class Visualization(BaseModel):
     # it has to let the reader pick that dimension, and must leave the dimension's own filter
     # off the request, since the chart draws every value of it.
     dimension_axis: bool = False
+    # Whether this visualization reads when rendered compact (narrower than
+    # `visualizations.base.COMPACT_WIDTH`, e.g. the 352 x 240 map hover popup). False for
+    # `sediment-dynamics`, whose two value axes and two legends leave no plot at that size;
+    # a client should not offer it anywhere it draws charts compact.
+    supports_compact: bool = True
 
 
 class CatalogOutput(BaseModel):

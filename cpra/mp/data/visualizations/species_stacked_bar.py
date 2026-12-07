@@ -223,10 +223,23 @@ class SpeciesStackedBar(StackedBar):
             .transform_filter("datum.species_extent > 0")
         )
 
+    # A compact legend shows species codes alone, so several fit across.
+    compact_legend_columns = 5
+
     @cached_property
     def series_channels(self):
-        """Color, from the data rather than from a scale listed here."""
+        """Color, from the data rather than from a scale listed here.
 
+        A species' label is "CODE: Name", and a name can run past 40 characters; a compact
+        chart's legend keeps the code alone, and leaves the name to the tooltip. It drops its
+        title too, which only repeats the chart's, to leave the plot some height.
+        """
+
+        label = f"slice(datum.label, {KEY_DIGITS + 1})"
+        if self.compact:
+            legend = alt.Legend(title=None, labelExpr=f"split({label}, ':')[0]", symbolSize=60, rowPadding=0)
+        else:
+            legend = alt.Legend(title=DIMENSIONS[SPECIES_DIMENSION].label, labelExpr=label, labelLimit=400)
         return [
             alt.Color("species_key:N")
             # No `domain`: the domain Vega-Lite infers from the filtered data is what keeps
@@ -234,11 +247,7 @@ class SpeciesStackedBar(StackedBar):
             # every one of them back. The colors ride along in the data instead, as the
             # `species_color` the lookup attached to each row.
             .scale(range=alt.FieldRange(field="species_color"))
-            .legend(
-                title=DIMENSIONS[SPECIES_DIMENSION].label,
-                labelExpr=f"slice(datum.label, {KEY_DIGITS + 1})",
-                labelLimit=400,
-            )
+            .legend(legend)
         ]
 
     @cached_property

@@ -156,9 +156,17 @@ class DimensionLine(DatasetVisualization):
             x = alt.X(f"{x_dim}:O", sort="ascending")
             x_tooltip = alt.Tooltip(f"{x_dim}:O", title=dimension.label)
 
+        # A compact chart has no room for long value labels side by side, so it angles them
+        # and cuts them short; the tooltip still names the value in full.
+        long_labels = self.x_values is not None and max(len(label) for _, label in self.x_values) > 8
+        if self.compact and long_labels:
+            x_axis = alt.Axis(labelAngle=-40, labelLimit=80)
+        else:
+            x_axis = alt.Axis(labelAngle=0)
+
         encodings = [
-            x.title(dimension.label).axis(labelAngle=0),
-            alt.Y("value:Q", axis=alt.Axis(grid=True)).title(self.variable_label),
+            x.title(dimension.label).axis(x_axis),
+            alt.Y("value:Q", axis=self.value_axis).title(self.value_axis_title),
             # One grid cell (a map hover) needs no key, and a legend would take a good part
             # of a small chart's width.
             alt.Color("grid_cell_label:N")
