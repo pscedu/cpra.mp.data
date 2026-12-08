@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.61.0](https://github.com/pscedu/cpra.mp.data/compare/v0.60.0...v0.61.0) (2026-12-08)
+
+
+### Features
+
+* **visualizations:** adjust formatting for compact charts ([bebbbe4](https://github.com/pscedu/cpra.mp.data/commit/bebbbe47681485cd7a11f40f7bc4f660042d18a4))
+
+
+### Bug Fixes
+
+* **structure:** rename scenario_id dimension ([67137d1](https://github.com/pscedu/cpra.mp.data/commit/67137d1be3a74152e4925d6c9d67f88b17510829))
+* **structure:** update lnd_conf_chng legend colors ([19506c0](https://github.com/pscedu/cpra.mp.data/commit/19506c00539f7b093181bc3ced97b3de5749dbda))
+
 ## [0.60.0](https://github.com/pscedu/cpra.mp.data/compare/v0.59.0...v0.60.0) (2026-12-04)
 
 
