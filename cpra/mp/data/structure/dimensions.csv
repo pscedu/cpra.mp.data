@@ -3,7 +3,7 @@ Variable,variable,dataset,String,true,,,sal
 Time Unit,time_unit,dataset,String,true,,,daily
 Grid,grid,dataset,String,true,,,hydro_compartment_v001
 Plan Implementation Scenario,model_group_id,partition,Int32,true,0,999,500
-Environmental Scenario,scenario_id,partition,Int32,true,0,100,7
+Future Scenario,scenario_id,partition,Int32,true,0,100,7
 Aggregate Type,aggregate_type,partition,String,false,,,2_wk_max
 Annual Exceedance Probability,aep,partition,Float32,false,,,2
 Synthetic Storm ID,storm_id,partition,Int32,false,1,1000,182
