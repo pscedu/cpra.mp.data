@@ -59,6 +59,18 @@ LAND_COLORS = {
     5: "#EAEAEA",
 }
 
+# WATER_COLORS = {
+#     DEEP_WATER: "#FFFFFF",
+#     6: "#FFFFFF",
+#     7: "#FFFFFF",
+# }
+# LAND_COLORS = {
+#     1: "#D6D6D6",
+#     3: "#D6D6D6",
+#     4: "#D6D6D6",
+#     5: "#D6D6D6",
+# }
+
 # The scenario drawn when none is given: the 50th percentile ESLR member, which also carries
 # the most weight in lnd_conf.
 DEFAULT_SCENARIO_ID = 34
