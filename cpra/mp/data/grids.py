@@ -1,4 +1,3 @@
-
 import polars as pl
 
 from cpra.mp.data.structure import read_structure_csv
@@ -18,9 +17,7 @@ class VectorGrid(BaseGrid):
 
     grid_type = "vector"
 
-    def __init__(
-        self, name, label, id_min=None, id_max=None, id_count=None, crs="epsg:26915"
-    ):
+    def __init__(self, name, label, id_min=None, id_max=None, id_count=None, crs="epsg:26915"):
         super().__init__(name=name, label=label, crs=crs)
         self.id_min = id_min
         self.id_max = id_max
@@ -38,6 +35,22 @@ class RasterGrid(BaseGrid):
         self.height = height
         self.width = width
 
+
+class CoordinateGrid(BaseGrid):
+    """A grid whose geographies are coordinates themselves.
+
+    Not one of the model's grids, and so not in `GRIDS`: it divides nothing up, holds no
+    data, and has no set of geographies to enumerate. It stands in for a grid where an API
+    needs to name where a bare coordinate lives — converting geographies from it means
+    converting the coordinates given, rather than the cells of some grid containing them.
+    """
+
+    grid_type = "coordinate"
+
+
+# The coordinates the API speaks everywhere else in, named as a grid so that they can be
+# converted from.
+WGS84 = CoordinateGrid(name="wgs84", label="Coordinates", crs="epsg:4326")
 
 GRIDS = {}
 
