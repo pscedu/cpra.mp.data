@@ -11,33 +11,31 @@ def table_row(values):
     return f"| {' | '.join([str(v) for v in values])} |\n"
 
 
-def table(df, column_aliases={}, format={}):
+def table(df, column_aliases=None, format=None):
     """Create a Markdown table."""
+    column_aliases = column_aliases or {}
+    format = format or {}
 
     return "".join(
         [
             table_row(
-                [
-                    column_aliases[col]
-                    if col in column_aliases
-                    else col.replace("_", " ").title()
-                    for col in df.columns
-                ]
+                [column_aliases[col] if col in column_aliases else col.replace("_", " ").title() for col in df.columns]
             ),
             table_row(["---"] * len(df.columns)),
             "".join(
                 [
-                    table_row(
-                        [
-                            format[k](v) if k in format else ("" if v is None else v)
-                            for k, v in row.items()
-                        ]
-                    )
+                    table_row([format[k](v) if k in format else ("" if v is None else v) for k, v in row.items()])
                     for row in df.iter_rows(named=True)
                 ]
             ),
         ]
     )
+
+
+def drop_empty_columns(df):
+    """Drop columns that are null for every row."""
+
+    return df.select([col for col in df.columns if df[col].null_count() < len(df)])
 
 
 def replace_section(section_id, content, markdown):
@@ -71,15 +69,12 @@ def update_docs():
     dimension_values = read_structure_csv("dimension_values")
     grids = read_structure_csv("grids")
     legends = read_structure_csv("legends")
+    legend_layouts = read_structure_csv("legend_layouts")
     variables = read_structure_csv("variables")
 
     markdown = replace_section("dimensions", table(dimensions), markdown)
-    markdown = replace_section(
-        "variables", table(variables, column_aliases={"dtype": "Data Type"}), markdown
-    )
-    markdown = replace_section(
-        "grids", table(grids, column_aliases={"crs": "CRS"}), markdown
-    )
+    markdown = replace_section("variables", table(variables, column_aliases={"dtype": "Data Type"}), markdown)
+    markdown = replace_section("grids", table(grids, column_aliases={"crs": "CRS"}), markdown)
 
     dimensions_values_content = ""
     for dim in dimensions.iter_rows(named=True):
@@ -87,16 +82,23 @@ def update_docs():
         if not len(values_df):
             continue
         dimensions_values_content += f"\n\n## {pluralize(dim['label'])}"
-        dimensions_values_content += f"\n\n{table(values_df.select('value', 'label'))}"
-    markdown = replace_section(
-        "dimension_values", dimensions_values_content, markdown
-    )
+        # Only some dimensions color their values, so drop the column for the ones that
+        # don't rather than printing a blank one under every table.
+        dimensions_values_content += (
+            f"\n\n{table(values_df.select('value', 'label', 'color').pipe(drop_empty_columns))}"
+        )
+    markdown = replace_section("dimension_values", dimensions_values_content, markdown)
+
+    def legend_content(name, legend_df):
+        content = f"### `{name}` Legend\n\n{table(legend_df.select(cs.exclude('name')).pipe(drop_empty_columns))}"
+        layout_df = legend_layouts.filter(name=name).sort("row")
+        if len(layout_df):
+            # The map key's arrangement into rows; break points name theirs in `Row`.
+            content += f"\n\n#### `{name}` Layout\n\n{table(layout_df.select(cs.exclude('name')))}"
+        return content
 
     legends_content = "\n\n".join(
-        [
-            f"### `{group[0]}` Legend\n\n{table(legend_df.select(cs.exclude('name')))}"
-            for group, legend_df in sorted(legends.group_by("name"))
-        ]
+        [legend_content(group[0], legend_df) for group, legend_df in sorted(legends.group_by("name"))]
     )
 
     markdown = replace_section("legends", legends_content, markdown)
