@@ -7,6 +7,8 @@ Commands:
            possible, in place
   delete   remove a model group, one run of it, or part of either, from the data files
            and the catalog
+  verify   check that the data files and the catalog agree, and neither holds anything
+           twice; reads only
 
 ``compact`` covers the whole data tree and catalog by default. ``--variable``,
 ``--time-unit`` and ``--grid`` narrow it to the matching datasets; ``--model-group-id``
@@ -23,6 +25,12 @@ part of it with those dimension values and calendar years; the same
 compacted data: shared annual/decadal and catalog files are rewritten without the
 selected rows. The logic is ``cpra.mp.data.deletion``.
 
+``verify`` compares every dataset's data files with its catalog rows, value by value
+(dimension combination and calendar year or day), and reports values in two data files,
+in two catalog rows, or on one side only. It exits 1 if it finds any. The same
+``--variable``/``--time-unit``/``--grid`` filters and ``--model-group-id`` narrow it. The
+logic is ``cpra.mp.data.verification``.
+
 ``--base-path``/``--catalog`` default to the configured ``BASE_PATH``/``CATALOG_PATH``
 (``cpra.mp.data.config``), resolved at call time.
 
@@ -36,6 +44,8 @@ Usage:
     python -m cpra.mp.data.cli data delete --model-group-id 690 --scenario-id 7 --yes
     python -m cpra.mp.data.cli data delete --model-group-id 690 --years 2061: --dry-run
     python -m cpra.mp.data.cli data delete --model-group-id 690 --filter aggregate_type=max
+    python -m cpra.mp.data.cli data verify
+    python -m cpra.mp.data.cli data verify --model-group-id 707
 """
 
 import time
@@ -217,6 +227,48 @@ def delete(
     click.echo(f"deleting {scope}:")
     delete_data(**kwargs, echo=click.echo)
     click.echo(f"\nDONE: deleted {scope} in {time.time() - t0:.1f}s")
+
+
+@data.command()
+@click.option(
+    "--model-group-id",
+    type=int,
+    default=None,
+    envvar="MODEL_GROUP_ID",
+    show_envvar=True,
+    help="Check only this model group's data and catalog rows.",
+)
+@click.option("--variable", default=None, help="Only datasets of this variable.")
+@click.option("--time-unit", default=None, help="Only datasets of this time unit.")
+@click.option("--grid", default=None, help="Only datasets on this grid.")
+@click.option("--base-path", default=None, help="Data root (default: configured BASE_PATH).")
+@click.option("--catalog", "catalog_dir", default=None, help="Catalog root (default: configured CATALOG_PATH).")
+@click.option("--examples", type=int, default=5, show_default=True, help="Runs to list per problem.")
+def verify(model_group_id, variable, time_unit, grid, base_path, catalog_dir, examples):
+    """Check that the data files and the catalog agree, and neither holds anything twice."""
+    from cpra.mp.data.verification import describe
+    from cpra.mp.data.verification import verify as verify_tree
+
+    base = get_base_path(base_path)
+    catalog = get_catalog_path(catalog_dir)
+    if not base.is_dir():
+        raise click.UsageError(f"--base-path does not exist: {base}")
+
+    t0 = time.time()
+    checked = failed = 0
+    reports = verify_tree(
+        base, catalog, model_group_id=model_group_id, variable=variable, time_unit=time_unit, grid=grid
+    )
+    for report in reports:
+        checked += 1
+        failed += not report.ok
+        for line in describe(report, examples):
+            click.echo(line)
+    if not checked:
+        raise click.ClickException(f"no datasets found under {base} / {catalog}")
+    click.echo(f"\nDONE: {checked} dataset(s), {failed} with problems, in {time.time() - t0:.1f}s")
+    if failed:
+        raise SystemExit(1)
 
 
 def _parse_filters(filters) -> dict[str, list[str]]:
