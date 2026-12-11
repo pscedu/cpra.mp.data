@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.62.0](https://github.com/pscedu/cpra.mp.data/compare/v0.61.0...v0.62.0) (2026-12-11)
+
+
+### Features
+
+* **cli:** add data delete command and delete_data function ([c552405](https://github.com/pscedu/cpra.mp.data/commit/c5524058479f45fa5fab12c0357b6f29c78d7d23))
+* **scripts:** add alternate land/water tile colors ([44e0d99](https://github.com/pscedu/cpra.mp.data/commit/44e0d99c652ef41b26b2c7411a1cda8b7e2b9075))
+* **scripts:** add script for converting Sentinel-2 imagery ([b9a44e2](https://github.com/pscedu/cpra.mp.data/commit/b9a44e27f76eb2c0fcf952064c37156de616c6c0))
+* **scripts:** add support for generating land change video frames ([50dddf1](https://github.com/pscedu/cpra.mp.data/commit/50dddf123b001f4a73c887f5924012d3bc7f769b))
+
 ## [0.61.0](https://github.com/pscedu/cpra.mp.data/compare/v0.60.0...v0.61.0) (2026-12-08)
 
 
