@@ -24,6 +24,45 @@ def compact_data(**kwargs):
     return compact_cog(**kwargs)
 
 
+def delete_data(
+    model_group_id,
+    scenario_id=None,
+    *,
+    dimensions=None,
+    years=None,
+    variable=None,
+    time_unit=None,
+    grid=None,
+    base_path=None,
+    catalog_path=None,
+    dry_run=False,
+    echo=print,
+):
+    """Delete a model group's data and catalog rows, or one run's with `scenario_id`, from
+    a compacted or uncompacted tree. `dimensions` (e.g. `{"aggregate_type": "mean"}`, or a
+    list of values) and `years` (`(first, last)`, inclusive, either end `None`) delete only
+    that part of it. `variable`/`time_unit`/`grid` narrow it to matching datasets. Returns
+    the `cpra.mp.data.deletion.Removal`s, carried out unless `dry_run`. See
+    `cpra.mp.data.deletion` for how each kind of file is handled."""
+    from cpra.mp.data import deletion
+    from cpra.mp.data.config import get_base_path, get_catalog_path
+
+    removals = deletion.plan(
+        get_base_path(base_path),
+        get_catalog_path(catalog_path),
+        deletion.Selection.parse(model_group_id, scenario_id, dimensions, years),
+        variable=variable,
+        time_unit=time_unit,
+        grid=grid,
+    )
+    if dry_run:
+        for removal in removals:
+            echo(f"  would change {removal.describe()}")
+    else:
+        deletion.apply(removals, echo=echo)
+    return removals
+
+
 def read_data(*, variable=None, time_unit=None, grid=None, base_path=None, **selection):
     """Read model data from disk -- the library's raw, un-analyzed access path, and the
     `/v1/datasets` equivalent (`analyze_data` is `/v1/analysis`'s: see that function's
