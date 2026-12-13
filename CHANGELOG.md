@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.64.0](https://github.com/pscedu/cpra.mp.data/compare/v0.63.0...v0.64.0) (2026-12-13)
+
+
+### Features
+
+* **cli:** add option to exclude variable from backups ([1cb549c](https://github.com/pscedu/cpra.mp.data/commit/1cb549c0dd0e019ac5f18551e81f819b7de165a7))
+
 ## [0.63.0](https://github.com/pscedu/cpra.mp.data/compare/v0.62.0...v0.63.0) (2026-12-11)
 
 
