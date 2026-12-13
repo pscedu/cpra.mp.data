@@ -84,14 +84,16 @@ def _files(root, dataset_dir, run):
     return {p.relative_to(root): p.read_bytes() for p in run_dir.rglob("*") if p.is_file()}
 
 
-def _purge(base, catalog, run):
-    """Remove a run by hand: its partition directories, and its rows from mixed files."""
-    for dataset_dir in (DAILY_DIR, RASTER_DIR):
+def _purge(base, catalog, run, dataset_dirs=(ANNUAL_DIR, DAILY_DIR, RASTER_DIR)):
+    """Remove a run from ``dataset_dirs`` by hand: its partition directories, and its rows
+    from mixed files."""
+    for dataset_dir in {DAILY_DIR, RASTER_DIR} & set(dataset_dirs):
         shutil.rmtree(
             base / dataset_dir / f"model_group_id={run['model_group_id']}" / f"scenario_id={run['scenario_id']}"
         )
     keep = ~((pl.col("model_group_id") == run["model_group_id"]) & (pl.col("scenario_id") == run["scenario_id"]))
-    for path in [*(base / ANNUAL_DIR).glob("*.parquet"), *catalog.rglob("*.parquet")]:
+    mixed = [*(base / ANNUAL_DIR).glob("*.parquet")] if ANNUAL_DIR in dataset_dirs else []
+    for path in [*mixed, *(p for d in dataset_dirs for p in (catalog / d).glob("*.parquet"))]:
         pl.read_parquet(path, hive_partitioning=False).filter(keep).write_parquet(path)
 
 
@@ -118,6 +120,19 @@ class TestInventory:
         shutil.rmtree(catalog / RASTER_DIR)
         inventory = inventory_run(base, catalog, **RUN)
         assert inventory.warnings == [f"{RASTER_DIR}: data files but no catalog rows"]
+
+    def test_excluded_variables_are_left_out(self, tree):
+        base, catalog = tree
+        inventory = inventory_run(base, catalog, **RUN, exclude_variables=["vct", "sal"])
+        assert inventory.datasets == [ANNUAL_DIR]
+        assert inventory.excluded_variables == ["sal", "vct"]
+        assert inventory.warnings == []
+
+    def test_reports_an_excluded_variable_that_matches_nothing(self, tree):
+        base, catalog = tree
+        inventory = inventory_run(base, catalog, **RUN, exclude_variables=["inun"])
+        assert inventory.datasets == sorted([ANNUAL_DIR, DAILY_DIR, RASTER_DIR])
+        assert inventory.warnings == ["excluded variable inun: no such dataset; nothing was left out for it"]
 
 
 class TestRoundTrip:
@@ -167,6 +182,55 @@ class TestRoundTrip:
         assert manifest["model_group_id"] == 500 and manifest["scenario_id"] == 7
         assert sorted(f["path"] for f in manifest["files"]) == sorted(names[:-1])
         assert all(len(f["sha256"]) == 64 for f in manifest["files"])
+
+
+class TestExcludeVariable:
+    def test_archive_leaves_out_the_variable_and_records_it(self, tree, tmp_path):
+        base, catalog = tree
+        archive = _backup(base, catalog, tmp_path / "out", "--exclude-variable", "vct")
+
+        with tarfile.open(archive) as tar:
+            names = tar.getnames()
+            manifest = json.load(tar.extractfile(MANIFEST_NAME))
+        assert manifest["excluded_variables"] == ["vct"]
+        assert RASTER_DIR not in manifest["datasets"]
+        assert not [name for name in names if "variable=vct" in name]
+
+    def test_restore_ignores_the_excluded_variable_still_on_disk(self, tree, tmp_path):
+        base, catalog = tree
+        before = {d: _read(base, d) for d in (ANNUAL_DIR, DAILY_DIR)}
+        raster_before = _files(base, RASTER_DIR, RUN)
+        archive = _backup(base, catalog, tmp_path / "out", "--exclude-variable", "vct")
+        _purge(base, catalog, RUN, dataset_dirs=(ANNUAL_DIR, DAILY_DIR))
+
+        restore_archive(archive, base, catalog, echo=lambda *_: None)
+
+        for dataset_dir, frame in before.items():
+            assert _read(base, dataset_dir).equals(frame)
+        assert _files(base, RASTER_DIR, RUN) == raster_before
+
+    def test_restore_still_refuses_when_an_archived_variable_is_present(self, tree, tmp_path):
+        base, catalog = tree
+        archive = _backup(base, catalog, tmp_path / "out", "--exclude-variable", "vct")
+        _purge(base, catalog, RUN, dataset_dirs=(ANNUAL_DIR,))
+        with pytest.raises(ArchiveError, match="already present"):
+            restore_archive(archive, base, catalog)
+
+    def test_variables_can_come_from_the_environment(self, tree, tmp_path):
+        base, catalog = tree
+        out = tmp_path / "out"
+        result = CliRunner().invoke(
+            cli,
+            ["backup", "-o", str(out), "--base-path", str(base), "--catalog", str(catalog)],
+            env={**{k.upper(): str(v) for k, v in RUN.items()}, "EXCLUDE_VARIABLES": "vct sal"},
+            catch_exceptions=False,
+        )
+        assert result.exit_code == 0, result.output
+        [archive] = out.glob("*.tar")
+        with tarfile.open(archive) as tar:
+            manifest = json.load(tar.extractfile(MANIFEST_NAME))
+        assert manifest["excluded_variables"] == ["sal", "vct"]
+        assert manifest["datasets"] == [ANNUAL_DIR]
 
 
 class TestRestoreRefuses:

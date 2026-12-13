@@ -21,6 +21,11 @@ combined file it came from until the next compaction merges them. That only hold
 the run is absent -- restoring over a run that is still present would duplicate its rows
 -- so ``restore_archive`` refuses to.
 
+A backup can leave out whole variables (``exclude_variables``), e.g. to skip a large one
+that can be regenerated. The manifest records them, and ``restore_archive`` ignores those
+variables when checking whether the run is still present, since the archive doesn't hold
+them and restoring can't duplicate them.
+
 Plain tar, not gzip: COGs and Parquet are already compressed, so gzip would cost CPU for
 almost nothing.
 """
@@ -72,6 +77,7 @@ class RunInventory:
 
     model_group_id: int
     scenario_id: int
+    excluded_variables: list[str] = field(default_factory=list)
     members: list[Member] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
@@ -125,8 +131,9 @@ def _catalog_rows(directory: Path, model_group_id, scenario_id) -> tuple[pl.Data
     return pl.concat(frames, how="diagonal_relaxed"), sources
 
 
-def inventory_run(base_path, catalog_path, model_group_id, scenario_id) -> RunInventory:
-    """Find every file and row belonging to one run. Reads only; changes nothing.
+def inventory_run(base_path, catalog_path, model_group_id, scenario_id, *, exclude_variables=()) -> RunInventory:
+    """Find every file and row belonging to one run, except in datasets whose ``variable``
+    is in ``exclude_variables``. Reads only; changes nothing.
 
     Datasets are taken from both the data tree and the catalog, so a run whose files are
     present but whose catalog rows are not (or the reverse) is still found, and the
@@ -134,10 +141,13 @@ def inventory_run(base_path, catalog_path, model_group_id, scenario_id) -> RunIn
     """
     base_path, catalog_path = Path(base_path), Path(catalog_path)
     model_group_id, scenario_id = _cast_run(model_group_id, scenario_id)
-    inventory = RunInventory(model_group_id, scenario_id)
+    inventory = RunInventory(model_group_id, scenario_id, excluded_variables=sorted(set(exclude_variables)))
 
-    data_datasets = datasets_under(base_path)
-    catalog_datasets = datasets_under(catalog_path) if catalog_path.is_dir() else {}
+    datasets = datasets_under(base_path) | (datasets_under(catalog_path) if catalog_path.is_dir() else {})
+    found_variables = {dims["variable"] for dims in datasets.values()}
+    for variable in inventory.excluded_variables:
+        if variable not in found_variables:
+            inventory.warnings.append(f"excluded variable {variable}: no such dataset; nothing was left out for it")
 
     # LEGACY COG SHIM (see raster._LEGACY_DATASET_DIMENSION_ORDER): pre-migration COGs sit
     # under variable/grid/time_unit. Nothing here reads that layout, so say so rather than
@@ -145,7 +155,9 @@ def inventory_run(base_path, catalog_path, model_group_id, scenario_id) -> RunIn
     if any(path.is_dir() for path in base_path.glob("variable=*/grid=*")):
         inventory.warnings.append("found legacy variable=/grid=/time_unit= directories; files there are not backed up")
 
-    for dataset in sorted(data_datasets.keys() | catalog_datasets.keys()):
+    for dataset, dims in sorted(datasets.items()):
+        if dims["variable"] in inventory.excluded_variables:
+            continue
         has_data = False
 
         run_directory = run_dir(base_path, dataset, model_group_id, scenario_id)
@@ -293,6 +305,7 @@ def write_archive(inventory: RunInventory, output_dir, base_path, catalog_path, 
                 "base_path": str(base_path),
                 "catalog_path": str(catalog_path),
                 "compacted": compacted,
+                "excluded_variables": inventory.excluded_variables,
                 "datasets": inventory.datasets,
                 "warnings": inventory.warnings,
                 "files": files,
@@ -359,6 +372,8 @@ def restore_archive(archive, base_path, catalog_path, *, dry_run=False, echo=pri
     """Restore a run archive into ``base_path``/``catalog_path``.
 
     Refuses if any of the run is still present, since its rows would then be duplicated.
+    Variables the backup left out (``excluded_variables``) may still be present; they are
+    not in the archive, so restoring can't duplicate them.
     Every member is checksummed against the manifest before anything is put in place:
     members are extracted into a staging directory inside each target tree first (so the
     final moves are same-filesystem renames), and only once all of them verify are they
@@ -387,7 +402,13 @@ def restore_archive(archive, base_path, catalog_path, *, dry_run=False, echo=pri
         if missing:
             raise ArchiveError(f"manifest lists {len(missing)} file(s) the archive doesn't hold, e.g. {min(missing)}")
 
-        present = inventory_run(base_path, catalog_path, model_group_id, scenario_id)
+        present = inventory_run(
+            base_path,
+            catalog_path,
+            model_group_id,
+            scenario_id,
+            exclude_variables=manifest.get("excluded_variables", ()),
+        )
         if present.members:
             datasets = ", ".join(present.datasets)
             raise ArchiveError(

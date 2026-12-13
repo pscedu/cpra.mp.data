@@ -7,8 +7,9 @@ Commands:
   backup   write every file and catalog row belonging to one run to
            <output-dir>/g<id>-s<id>-<UTC timestamp>.tar, optionally compacting first
            (the same as `data compact` for the run beforehand; see cli/data.py)
+           --exclude-variable leaves out every dataset of a variable (repeatable)
   restore  put an archive's files and catalog rows back in place; refuses if any of
-           the run is still present
+           the run is still present, apart from variables the backup left out
 
 The archive logic lives in ``cpra.mp.data.backup``; see its docstring for what goes into
 an archive and why.
@@ -20,6 +21,7 @@ Usage:
 
 \b
     python -m cpra.mp.data.cli backup  --model-group-id 690 --scenario-id 7 --output-dir /backups --compact
+    python -m cpra.mp.data.cli backup  --model-group-id 706 --scenario-id 34 --output-dir /backups --exclude-variable inun
     python -m cpra.mp.data.cli restore /backups/g690-s7-20261109T201500Z.tar --dry-run
 """
 
@@ -80,8 +82,18 @@ def _report(inventory) -> None:
     "Annual/decadal Parquet holds every run in one directory, so that directory is "
     "compacted whole.",
 )
+@click.option(
+    "--exclude-variable",
+    "exclude_variables",
+    multiple=True,
+    envvar="EXCLUDE_VARIABLES",
+    show_envvar=True,
+    help="Leave out every dataset of this variable (e.g. inun). Repeatable; the environment "
+    "variable takes a space-separated list. Recorded in the manifest, and restore then "
+    "ignores the variable when checking whether the run is still present.",
+)
 @click.option("--dry-run", is_flag=True, help="Report what would be archived (and compacted); write nothing.")
-def backup(model_group_id, scenario_id, output_dir, base_path, catalog_dir, compact, dry_run):
+def backup(model_group_id, scenario_id, output_dir, base_path, catalog_dir, compact, exclude_variables, dry_run):
     """Archive one model run (model group + scenario) as a local tar."""
     base = get_base_path(base_path)
     catalog = get_catalog_path(catalog_dir)
@@ -90,7 +102,7 @@ def backup(model_group_id, scenario_id, output_dir, base_path, catalog_dir, comp
         raise click.UsageError(f"--base-path does not exist: {base}")
 
     t0 = time.time()
-    inventory = inventory_run(base, catalog, model_group_id, scenario_id)
+    inventory = inventory_run(base, catalog, model_group_id, scenario_id, exclude_variables=exclude_variables)
     if not inventory.members:
         raise click.ClickException(f"no data or catalog rows found for {name} under {base} / {catalog}")
 
@@ -107,9 +119,11 @@ def backup(model_group_id, scenario_id, output_dir, base_path, catalog_dir, comp
         )
         if not dry_run:
             # Compaction replaces files, so find them again.
-            inventory = inventory_run(base, catalog, model_group_id, scenario_id)
+            inventory = inventory_run(base, catalog, model_group_id, scenario_id, exclude_variables=exclude_variables)
 
     click.echo(f"{name}: {len(inventory.members)} file(s) in {len(inventory.datasets)} dataset(s)")
+    if inventory.excluded_variables:
+        click.echo(f"  excluding variable(s): {', '.join(inventory.excluded_variables)}")
     _report(inventory)
     if dry_run:
         click.echo("\nnothing written (--dry-run)")
