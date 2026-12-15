@@ -176,6 +176,37 @@ class TestGridCellLabels:
         assert len(viz.grid_cell_labels) == len(viz.grid_cell_short_labels) == len(viz.grid_cells) == 2
 
 
+class TestGridCellUserLabels:
+    """The short labels a reader gives the map's pins (`grid_cell_label`), one per selected
+    geography in selection order. They name a series wherever its grid cell is named, so a
+    line can be matched to its pin by more than its color."""
+
+    def test_a_label_leads_the_legend_and_tooltip_labels(self, ecoregion_geometry):
+        viz = DatasetVisualization(**ANNUAL_VECTOR, grid_cell=_grid_cell(INSIDE, IN_CELL_8), grid_cell_label="A,")
+        assert viz.grid_cell_labels == ["A · 7 (-91.5, 29.5)", "8 (-91.3, 29.5)"]
+        assert viz.grid_cell_short_labels == ["A · 7", "8"]
+
+    def test_raster_coordinates_and_ids_take_labels_too(self):
+        raster = DatasetVisualization(**ANNUAL_RASTER, grid_cell="-91.5,29.5", grid_cell_label="12")
+        assert raster.grid_cell_labels == ["12 · (-91.5, 29.5)"]
+        ids = DatasetVisualization(**ANNUAL_VECTOR, grid_cell="1,2", grid_cell_label=",B")
+        assert ids.grid_cell_labels == ["1", "B · 2"]
+
+    def test_labels_follow_the_selection_past_a_dropped_coordinate(self, ecoregion_geometry):
+        """A label is its pin's, as a color is: a coordinate outside the grid takes its label
+        with it rather than handing it to the next series."""
+        viz = DatasetVisualization(**ANNUAL_VECTOR, grid_cell=_grid_cell(OUTSIDE, IN_CELL_8), grid_cell_label="A,B")
+        assert viz.grid_cell_labels == ["B · 8 (-91.3, 29.5)"]
+
+    def test_a_shared_cell_takes_the_first_pins_label(self, ecoregion_geometry):
+        viz = DatasetVisualization(**ANNUAL_VECTOR, grid_cell=_grid_cell(INSIDE, ALSO_INSIDE), grid_cell_label="A,B")
+        assert viz.grid_cell_short_labels == ["A · 7"]
+
+    def test_labels_are_left_off_the_data_url(self):
+        viz = TimeSeriesLine(**ANNUAL_VECTOR, grid_cell="1,2", grid_cell_label="A,B")
+        assert "grid_cell_label" not in viz.chart().to_dict()["data"]["url"]
+
+
 class TestGridCellShortLabels:
     """What goes where a full label would crowd out the numbers — a tooltip row."""
 

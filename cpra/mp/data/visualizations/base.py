@@ -713,7 +713,8 @@ class DatasetVisualization:
         Identifies a grid cell in full, for somewhere with room for it — a legend. A
         coordinate is shown parenthesized, and on a vector grid it's prefixed with the ID of
         the cell it landed in, since the cell — not the point — is what the values describe:
-        `24`, `24 (-90.49, 30.01)`, or `(-90.49, 30.01)` on a raster grid.
+        `24`, `24 (-90.49, 30.01)`, or `(-90.49, 30.01)` on a raster grid. A geography the
+        reader labeled (`grid_cell_label`) leads with its label: `A · 24 (-90.49, 30.01)`.
         """
         return [label for _, label, _, _ in self._grid_cells]
 
@@ -726,7 +727,8 @@ class DatasetVisualization:
         it's what the values describe and the coordinate that selected it only repeats what
         the legend already says. A raster pixel has no ID, so the coordinate is all there is
         to show. Two coordinates inside one cell therefore share a short label; the legend is
-        what tells them apart.
+        what tells them apart. A reader's label leads here too (`A · 24`), so a tooltip row
+        can be matched to its pin.
         """
         return [short_label for _, _, short_label, _ in self._grid_cells]
 
@@ -756,15 +758,23 @@ class DatasetVisualization:
         cell collapse into the one series the response actually carries.
 
         The color is the map's, and so is taken from the grid cell's place in the selection
-        rather than from its place in this list, which dropping and collapsing shorten.
+        rather than from its place in this list, which dropping and collapsing shorten. The
+        reader's label is the selected geography's in the same way, so a cell shared by
+        several pins is labeled, as it is colored, by the first of them.
         """
         grid_cell = self.params["grid_cell"]
+        user_labels = grid_cell_tokens(self.params.get("grid_cell_label") or "")
+
+        def labeled(i, grid_cell_key, label, short_label):
+            user_label = user_labels[i] if i < len(user_labels) else ""
+            if user_label:
+                label, short_label = f"{user_label} · {label}", f"{user_label} · {short_label}"
+            return (grid_cell_key, label, short_label, selection_color(i))
 
         if self.grid.grid_type == "vector" and is_grid_cell_ids(grid_cell):
             ids = [int(token) for token in grid_cell_tokens(grid_cell)]
             return [
-                (grid_cell_id, str(grid_cell_id), str(grid_cell_id), selection_color(i))
-                for i, grid_cell_id in enumerate(ids)
+                labeled(i, grid_cell_id, str(grid_cell_id), str(grid_cell_id)) for i, grid_cell_id in enumerate(ids)
             ]
 
         coords = [float(token) for token in grid_cell_tokens(grid_cell)]
@@ -772,7 +782,7 @@ class DatasetVisualization:
 
         if self.grid.grid_type != "vector":
             return [
-                (f"{lng!s},{lat!s}", f"({lng}, {lat})", f"({lng}, {lat})", selection_color(i))
+                labeled(i, f"{lng!s},{lat!s}", f"({lng}, {lat})", f"({lng}, {lat})")
                 for i, (lng, lat) in enumerate(pairs)
             ]
 
@@ -789,12 +799,7 @@ class DatasetVisualization:
             # second entry would be a legend key the data never matches. Its color is the
             # first coordinate's too, which is how the map draws the cell's outline.
             if grid_cell_id is not None and grid_cell_id not in grid_cells:
-                grid_cells[grid_cell_id] = (
-                    grid_cell_id,
-                    f"{grid_cell_id} ({lng}, {lat})",
-                    str(grid_cell_id),
-                    selection_color(i),
-                )
+                grid_cells[grid_cell_id] = labeled(i, grid_cell_id, f"{grid_cell_id} ({lng}, {lat})", str(grid_cell_id))
         return list(grid_cells.values())
 
     @cached_property

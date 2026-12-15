@@ -274,6 +274,10 @@ class VisualizationQuery(DataQuery):
     # The dimension a `dimension_axis` visualization puts on its x axis (`aep`, ...).
     # Not named `dimension`, which is `diff`'s own parameter.
     x_dimension: str | None = None
+    # A label per selected geography, comma-joined in the same order as `grid_cell`'s
+    # geographies (one per coordinate pair, or per ID), empty where a geography has none:
+    # the short labels a reader gave the map's pins, which a chart names its series by.
+    grid_cell_label: str | None = None
 
     # Map-specific parameters
     show_projects: bool = True

@@ -1057,6 +1057,16 @@ class TestVisualizationEndpoints:
         tooltips = spec["layer"][2]["encoding"]["tooltip"]
         assert [t["title"] for t in tooltips[1:]] == ["1: "]
 
+    def test_time_series_line_names_series_by_their_pin_labels(self, client, vector_data, ecoregion_geometry):
+        label = _lng_lat(500500, 3300500)
+        response = client.get(
+            f"/v1/visualizations/time-series-line.json?{VECTOR}&grid_cell={label}&grid_cell_label=A&calendar_year=2030"
+        )
+        assert response.status_code == 200
+        spec = response.json()
+        assert spec["layer"][0]["encoding"]["color"]["scale"]["domain"] == [f"A · 1 ({label.replace(',', ', ')})"]
+        assert "grid_cell_label" not in spec["data"]["url"]
+
     @pytest.mark.parametrize("name", ["map", "stacked-bar", "time-series-line"])
     def test_every_dataset_visualization_accepts_coordinates(self, client, vector_data, ecoregion_geometry, name):
         label = _lng_lat(500500, 3300500)
