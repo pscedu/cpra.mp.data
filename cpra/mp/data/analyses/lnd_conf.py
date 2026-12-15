@@ -41,10 +41,12 @@ the members that actually reported. That is the arithmetic `group`/`sum` gives; 
 mean-over-valid-members would need a matching count, which this shape has no way to
 carry.
 
-`legend = "lnd_conf"` colorizes that fraction directly in four classes -- `0`, `> 0` to
-`< 0.5`, `0.5` to `< 1`, `1`, split `0.001` inside each boundary as float slack, since a
-float sum of the weights need not land exactly on `0.5` or `1.0` -- water-colored toward
-`0` and land-colored toward `1`,
+`legend = "lnd_conf"` colorizes that fraction directly in five classes -- water with high
+confidence (`0`), water less confident (`> 0` to `< 0.5`), uncertain (`0.5`), land less
+confident (`> 0.5` to `< 1`), land with high confidence (`1`) -- each boundary placed
+`0.001` off the value it separates as float slack, since a float sum of the weights need
+not land exactly on `0.5` or `1.0` (the nearest real fractions either side of `0.5` are
+`0.415` and `0.58`, so the slack never captures one),
 under a transparent `No Data` band for everything below `0.0`. Nothing this analysis
 outputs is below `0.0` -- the fraction's domain starts there -- so that band catches
 exactly one thing: the nodata sentinel

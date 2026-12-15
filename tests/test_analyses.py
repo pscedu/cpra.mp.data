@@ -225,22 +225,35 @@ class TestRegistry:
         assert all(0.0 <= b <= 1.0 for b in declared), declared
 
     def test_land_confidence_legend_classes(self):
-        """`lnd_conf`'s four classes, including the float-slack fractions just off `0.5`
-        and `1.0`."""
+        """`lnd_conf`'s five classes, including the float-slack fractions just off `0.5`
+        and `1.0`, and the nearest real fractions either side of `0.5`."""
         legend = LEGENDS[ANALYSES["lnd_conf"].Meta.legend]
         weights = SCENARIO_WEIGHTS.values()
-        fractions = [0.0, min(weights), 0.5 - 1e-7, 0.5, 0.5 + 1e-7, 1.0 - min(weights), 1.0 - 1e-7, 1.0]
+        fractions = [
+            0.0,
+            min(weights),
+            0.415,
+            0.5 - 1e-7,
+            0.5,
+            0.5 + 1e-7,
+            0.58,
+            1.0 - min(weights),
+            1.0 - 1e-7,
+            1.0,
+        ]
         labels = legend.break_points["label"].to_list()
         bounds = [b for b in legend.break_points["upper_bound"].to_list() if b is not None]
         assert [labels[int(np.digitize(f, bounds))] for f in fractions] == [
-            "0",
-            "> 0 to < 0.5",
-            "0.5 to < 1",
-            "0.5 to < 1",
-            "0.5 to < 1",
-            "0.5 to < 1",
-            "1",
-            "1",
+            "Water, high confidence",
+            "Water, less confident",
+            "Water, less confident",
+            "Uncertain",
+            "Uncertain",
+            "Uncertain",
+            "Land, less confident",
+            "Land, less confident",
+            "Land, high confidence",
+            "Land, high confidence",
         ]
 
     def test_lnd_conf_chng_legend_classifies_every_possible_value(self):

@@ -68,7 +68,8 @@ Land confidence layer (--lnd-conf-data, the multiband COG data directory, with
 --model-group-id and --lnd-conf-year):
   1. Run the lnd_conf named analysis (cpra/mp/data/analyses/lnd_conf.py) on lnd_type for
      one model group and year. It returns the ensemble's confidence-weighted land
-     fraction: 0 (every member says water) to 1 (every member says land).
+     fraction: 0 (every member says water) to 1 (every member says land), 0.5 where
+     the weighted ensemble is split evenly.
   2. Symbolize the values at their own 30 m resolution with the lnd_conf legend from
      cpra/mp/data/structure/legends.csv, resample to the target grid the same way, and
      write lnd_conf_<year>.png.

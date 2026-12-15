@@ -633,10 +633,11 @@ Legends determine the breakpoints and colors used to map a variable.
 | Label | Color | Upper Bound |
 | --- | --- | --- |
 | No Data | #00000000 | 0.0 |
-| 0 | #018571 | 0.001 |
-| > 0 to < 0.5 | #80cdc1 | 0.499 |
-| 0.5 to < 1 | #dfc27d | 0.999 |
-| 1 | #a6611a |  |
+| Water, high confidence | #ffffff | 0.001 |
+| Water, less confident | #a0eed9 | 0.499 |
+| Uncertain | #ff00c5 | 0.501 |
+| Land, less confident | #e0a859 | 0.999 |
+| Land, high confidence | #a87000 |  |
 
 
 ### `lnd_conf_chng` Legend
