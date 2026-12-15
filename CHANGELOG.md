@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.65.0](https://github.com/pscedu/cpra.mp.data/compare/v0.64.0...v0.65.0) (2026-12-15)
+
+
+### Features
+
+* **analyses:** allow named analyses to specify number formatting ([fa17626](https://github.com/pscedu/cpra.mp.data/commit/fa1762660fca0ad4507d03271672d88cdad54f44))
+* **scripts:** add CWLW output to video script ([14ccf80](https://github.com/pscedu/cpra.mp.data/commit/14ccf8037df9434b20fe8bcf58b7596cc9bc37b4))
+* **visualizations:** add support for custom coordinate labels ([944d7f5](https://github.com/pscedu/cpra.mp.data/commit/944d7f5b4c65448b9977764b6d0ef8f2e2dc54eb))
+
+
+### Bug Fixes
+
+* **structure:** update lnd_conf legend breakpoints and colors ([1cd80b6](https://github.com/pscedu/cpra.mp.data/commit/1cd80b684511fb9a64caeb8dfa7092236aa3c883))
+
 ## [0.64.0](https://github.com/pscedu/cpra.mp.data/compare/v0.63.0...v0.64.0) (2026-12-13)
 
 
