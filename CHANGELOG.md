@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.65.1](https://github.com/pscedu/cpra.mp.data/compare/v0.65.0...v0.65.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **visualizations:** increase spacing of time series x-axis labels ([6e534e2](https://github.com/pscedu/cpra.mp.data/commit/6e534e26b05c5b319d80e82d72c6b64863923fd6))
+
 ## [0.65.0](https://github.com/pscedu/cpra.mp.data/compare/v0.64.0...v0.65.0) (2026-12-15)
 
 
