@@ -64,13 +64,22 @@ Land change layer (--lnd-chng-data, the multiband COG data directory, with
      transparent), resample to the target grid the same way, and write
      lnd_chng_<scenario_id>_<year>.png.
 
+Land confidence layer (--lnd-conf-data, the multiband COG data directory, with
+--model-group-id and --lnd-conf-year):
+  1. Run the lnd_conf named analysis (cpra/mp/data/analyses/lnd_conf.py) on lnd_type for
+     one model group and year. It returns the ensemble's confidence-weighted land
+     fraction: 0 (every member says water) to 1 (every member says land).
+  2. Symbolize the values at their own 30 m resolution with the lnd_conf legend from
+     cpra/mp/data/structure/legends.csv, resample to the target grid the same way, and
+     write lnd_conf_<year>.png.
+
 With --save-full, every data layer also gets a <layer>_full.tif: the same colorized
 image, georeferenced, at the resolution it was colored on rather than the video grid. That
 is the input the bicubic resample works from, so it is what to look at to tell whether
 something missing from a frame was lost in the resample or was never in the data.
 
-Stack the results in order — basemap_underlay, historic_<group>, confidence_<year> or
-lnd_chng_<scenario_id>_<year>, basemap_overlay — to get one frame.
+Stack the results in order — basemap_underlay, historic_<group>, confidence_<year>,
+lnd_chng_<scenario_id>_<year> or lnd_conf_<year>, basemap_overlay — to get one frame.
 
 Requires (installed in .venv): cpra.mp.data (this repo), rasterio, numpy, Pillow, pyproj, playwright
 (+ `playwright install chromium` once). The render page (maplibre-gl loaded from
@@ -97,7 +106,7 @@ from cpra.mp.data import read_data
 from cpra.mp.data.analyses import resolve_analysis
 from cpra.mp.data.analyses.base import DatasetRef
 from cpra.mp.data.analyses.lnd_chng import LandChange, baseline_year
-from cpra.mp.data.analyses.lnd_conf import SCENARIO_WEIGHTS
+from cpra.mp.data.analyses.lnd_conf import SCENARIO_WEIGHTS, LandConfidence
 from cpra.mp.data.analyses.lnd_conf_chng import LandConfidenceChange
 from cpra.mp.data.analysis.execution.execute import run_to_path
 from cpra.mp.data.analysis.request.errors import NotFoundError
@@ -221,6 +230,11 @@ CONFIDENCE_BASE_YEAR = baseline_year(LND_CONF_DATASET.grid)
 # lnd_chng runs over the same lnd_type dataset and compares against the same baseline
 # year, colored with the portal's lnd_chng legend.
 LND_CHNG_LEGEND = LEGENDS[LandChange.Meta.legend]
+
+# --- Land confidence layer -------------------------------------------------------
+# lnd_conf runs over the same lnd_type dataset for one year, without a baseline, colored
+# with the portal's lnd_conf legend.
+LND_CONF_LEGEND = LEGENDS[LandConfidence.Meta.legend]
 
 # Pin to the version this project was developed against (see package.json).
 MAPLIBRE_VERSION = "5.24.0"
@@ -741,25 +755,24 @@ def write_confidence_pngs(
             print(f"Wrote {output_path}")
 
 
-def write_lnd_chng_png(
-    data_path: Path, model_group_id: int, scenario_id: int, year: int, output_dir: Path, save_full: bool
+def write_analysis_png(
+    analysis: str,
+    filters: dict,
+    label: str,
+    legend,
+    data_path: Path,
+    output_dir: Path,
+    save_full: bool,
+    description: str,
 ):
-    """Write lnd_chng_<scenario_id>_<year>.png: lnd_chng's land type change from the
-    grid's baseline year to `year` for one model group and scenario, symbolized and
-    resampled."""
-    resolved = resolve_analysis(
-        "lnd_chng",
-        dataset=LND_CONF_DATASET,
-        filters={"model_group_id": model_group_id, "scenario_id": [scenario_id], "calendar_year": [year]},
-    )
-    label = f"lnd_chng_{scenario_id}_{year}"
-    print(f"Running lnd_chng for {CONFIDENCE_BASE_YEAR} -> {year}, scenario {scenario_id}...")
-    with tempfile.TemporaryDirectory(prefix="lnd_chng_") as tmp:
+    """Run one named analysis over lnd_type with `filters` to a single-band raster, then
+    write <label>.png: the result symbolized with `legend` at its own resolution and
+    resampled to the target grid."""
+    resolved = resolve_analysis(analysis, dataset=LND_CONF_DATASET, filters=filters)
+    print(f"Running {analysis} for {description}...")
+    with tempfile.TemporaryDirectory(prefix=f"{analysis}_") as tmp:
         path = Path(tmp) / f"{label}.tif"
-        no_data = (
-            f"lnd_chng found no data for model_group_id={model_group_id}, scenario_id={scenario_id}, "
-            f"{CONFIDENCE_BASE_YEAR} -> {year}"
-        )
+        no_data = f"{analysis} found no data for {description}"
         try:
             found = run_to_path(resolved.pipeline, path, base_path=data_path)
         except NotFoundError as e:
@@ -768,12 +781,51 @@ def write_lnd_chng_png(
             raise click.ClickException(no_data)
         values, src_crs, src_transform = read_values(path)
     print("Symbolizing at source resolution and resampling to target grid (cubic)...")
-    bands = legend_rgba(values, LND_CHNG_LEGEND)
+    bands = legend_rgba(values, legend)
     if save_full:
         write_full_tif(output_dir / f"{label}_full.tif", bands, src_crs, src_transform)
     output_path = output_dir / f"{label}.png"
     write_png(output_path, resample_image_to_target(bands, src_crs, src_transform))
     print(f"Wrote {output_path}")
+
+
+def write_lnd_chng_png(
+    data_path: Path, model_group_id: int, scenario_id: int, year: int, output_dir: Path, save_full: bool
+):
+    """Write lnd_chng_<scenario_id>_<year>.png: lnd_chng's land type change from the
+    grid's baseline year to `year` for one model group and scenario."""
+    write_analysis_png(
+        "lnd_chng",
+        {"model_group_id": model_group_id, "scenario_id": [scenario_id], "calendar_year": [year]},
+        f"lnd_chng_{scenario_id}_{year}",
+        LND_CHNG_LEGEND,
+        data_path,
+        output_dir,
+        save_full,
+        f"model_group_id={model_group_id}, scenario_id={scenario_id}, {CONFIDENCE_BASE_YEAR} -> {year}",
+    )
+
+
+def write_lnd_conf_png(data_path: Path, model_group_id: int, year: int, output_dir: Path, save_full: bool):
+    """Write lnd_conf_<year>.png: lnd_conf's confidence-weighted land fraction in `year`
+    for one model group. A year missing ensemble members reads as low confidence;
+    lnd_conf_years warns about that."""
+    available = lnd_conf_years(data_path, model_group_id)
+    if year not in available:
+        span = f"available: {available[0]}-{available[-1]}" if available else "none available"
+        raise click.UsageError(
+            f"no {LND_CONF_DATASET.variable} data for {year} in model_group_id={model_group_id} ({span})"
+        )
+    write_analysis_png(
+        "lnd_conf",
+        {"model_group_id": model_group_id, "calendar_year": [year]},
+        f"lnd_conf_{year}",
+        LND_CONF_LEGEND,
+        data_path,
+        output_dir,
+        save_full,
+        f"model_group_id={model_group_id}, {year}",
+    )
 
 
 def write_historic_png(output_dir: Path, label: str, rgba_bands: np.ndarray):
@@ -861,9 +913,17 @@ def write_full_tif(path: Path, rgba_bands: np.ndarray, src_crs, src_transform):
     "and --lnd-chng-year. Omit to skip the land change layer.",
 )
 @click.option(
+    "--lnd-conf-data",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    help="path to the multiband COG data directory (the one holding variable=lnd_type/); runs the lnd_conf "
+    "analysis over it and emits lnd_conf_<year>.png. Requires --model-group-id and --lnd-conf-year. "
+    "Omit to skip the land confidence layer.",
+)
+@click.option(
     "--model-group-id",
     type=int,
-    help="model group to compute confidence / land change for; required by --confidence-data and --lnd-chng-data",
+    help="model group to compute confidence / land change for; required by --confidence-data, --lnd-chng-data "
+    "and --lnd-conf-data",
 )
 @click.option("--scenario-id", type=int, help="scenario to compute land change for; required by --lnd-chng-data")
 @click.option(
@@ -871,6 +931,7 @@ def write_full_tif(path: Path, rgba_bands: np.ndarray, src_crs, src_transform):
     type=int,
     help=f"year to compare against the {CONFIDENCE_BASE_YEAR} baseline; required by --lnd-chng-data",
 )
+@click.option("--lnd-conf-year", type=int, help="year to compute land confidence for; required by --lnd-conf-data")
 @click.option(
     "--confidence-year",
     "confidence_years",
@@ -897,9 +958,11 @@ def main(
     baseline_land_water_data,
     confidence_data,
     lnd_chng_data,
+    lnd_conf_data,
     model_group_id,
     scenario_id,
     lnd_chng_year,
+    lnd_conf_year,
     confidence_years,
     output,
     save_full,
@@ -920,15 +983,20 @@ def main(
         raise click.UsageError("--lnd-chng-data needs --model-group-id, --scenario-id and --lnd-chng-year")
     if lnd_chng_data is None and (scenario_id is not None or lnd_chng_year is not None):
         raise click.UsageError("--scenario-id and --lnd-chng-year do nothing without --lnd-chng-data")
-    data_layers = (historic_data, confidence_data, lnd_chng_data)
+    if lnd_conf_data is not None and None in (model_group_id, lnd_conf_year):
+        raise click.UsageError("--lnd-conf-data needs --model-group-id and --lnd-conf-year")
+    if lnd_conf_data is None and lnd_conf_year is not None:
+        raise click.UsageError("--lnd-conf-year does nothing without --lnd-conf-data")
+    data_layers = (historic_data, confidence_data, lnd_chng_data, lnd_conf_data)
     if basemap_style is None and all(d is None for d in data_layers):
         raise click.UsageError(
-            "nothing to do: pass --basemap-style, --historic-data, --confidence-data and/or --lnd-chng-data"
+            "nothing to do: pass --basemap-style, --historic-data, --confidence-data, --lnd-chng-data and/or "
+            "--lnd-conf-data"
         )
     if save_full and all(d is None for d in data_layers):
         raise click.UsageError(
-            "--save-full only applies to the data layers: pass --historic-data, --confidence-data and/or "
-            "--lnd-chng-data"
+            "--save-full only applies to the data layers: pass --historic-data, --confidence-data, "
+            "--lnd-chng-data and/or --lnd-conf-data"
         )
 
     output_dir = Path(output)
@@ -948,6 +1016,9 @@ def main(
 
     if lnd_chng_data is not None:
         write_lnd_chng_png(lnd_chng_data, model_group_id, scenario_id, lnd_chng_year, output_dir, save_full)
+
+    if lnd_conf_data is not None:
+        write_lnd_conf_png(lnd_conf_data, model_group_id, lnd_conf_year, output_dir, save_full)
 
     if basemap_style is None:
         return
