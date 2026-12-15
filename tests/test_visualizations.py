@@ -765,6 +765,17 @@ class TestCompactLayout:
         assert "datetime(2025, 0, 1)" in compact["transform"][-1]["filter"]
         assert "vconcat" in cls(**self.DAILY).chart().to_dict()
 
+    def test_a_full_size_annual_line_spaces_its_ticks_by_width(self):
+        axis = self._layer(TimeSeriesLine(**self.ANNUAL).chart().to_dict(), "line")["encoding"]["x"]["axis"]
+        assert axis["tickCount"] == {"expr": "ceil(width / 80)"}
+        assert axis["labelSeparation"] > 0
+        # A compact chart keeps its tick a decade; a daily one sits in a vconcat, which has
+        # no `width` signal for the expression to read.
+        compact = self._layer(TimeSeriesLine(**self.ANNUAL, **self.HOVER).chart().to_dict(), "line")
+        assert compact["encoding"]["x"]["axis"]["tickCount"] == {"interval": "year", "step": 10}
+        daily = TimeSeriesLine(**self.DAILY).chart().to_dict()["vconcat"][0]
+        assert "tickCount" not in self._layer(daily, "line")["encoding"]["x"]["axis"]
+
     def test_a_compact_annual_bar_labels_the_decades(self):
         spec = StackedBar(**self.ANNUAL, **self.HOVER).chart().to_dict()
         axis = self._layer(spec, "bar")["encoding"]["x"]["axis"]

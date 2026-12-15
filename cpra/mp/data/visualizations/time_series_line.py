@@ -77,6 +77,12 @@ class TimeSeriesLine(DatasetVisualization):
         value_extent = f"extent(pluck(data('{self.data_source.name}'), 'value'))"
         # A compact chart has room for a tick a decade, or a month named in short.
         time_axis = alt.Axis(grid=True)
+        if not self.compact and not is_daily:
+            # Vega's default of a tick per 40px puts a year at every tick on a wide chart,
+            # and the labels then touch (overlap removal only drops every other one). A
+            # tick per 80px gives 5-year steps at ~900px and 10-year at ~600px. Not for
+            # daily: its main chart sits in a vconcat, which has no top-level `width`.
+            time_axis = alt.Axis(grid=True, tickCount=alt.ExprRef("ceil(width / 80)"), labelSeparation=4)
         if self.compact:
             time_axis = (
                 alt.Axis(grid=True, format="%b")
