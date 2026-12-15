@@ -380,6 +380,12 @@ class AnalysisMeta(BaseModel):
     # derives the rest and deliberately does not fold these in.
     legend: str | None = None
     result_kind: Literal["value", "difference", "category"] = "value"
+    # The d3 format string for the result's values, overriding the input variable's own
+    # `display_number_format` (`visualizations.base.Visualization.number_format`). Needed
+    # whenever the result is a different kind of number from its input: `lnd_conf`'s
+    # fraction would otherwise be shown in `lnd_type`'s integer `d`, rounding every value
+    # to `0` or `1`. `None` keeps the input variable's format.
+    display_number_format: str | None = None
     # The dimensions this analysis removes from the caller's view, for the portal's
     # `subsumedFor(dataset)` lookup -- advisory catalog metadata only. It plays no role in
     # resolution or chaining, both of which read the runtime `collapsed_dimensions` instead

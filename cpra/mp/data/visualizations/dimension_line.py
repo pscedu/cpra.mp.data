@@ -9,7 +9,6 @@ from cpra.mp.data.analysis.request.errors import RequestError
 from cpra.mp.data.dimensions import DIMENSIONS
 from cpra.mp.data.utils import required_columns
 from cpra.mp.data.visualizations.base import DatasetVisualization
-from cpra.mp.data.visualizations.display import display_number_format
 
 TIME_COLUMNS = ("calendar_year", "calendar_day")
 # Channels a compared dimension can take, in order, as in `TimeSeriesLine`.
@@ -178,7 +177,7 @@ class DimensionLine(DatasetVisualization):
             alt.Tooltip("grid_cell_label:N", title=self.grid.label),
             x_tooltip,
             *(alt.Tooltip(f"{d}:N", title=DIMENSIONS[d].label) for d in self.compare_dimensions),
-            alt.Tooltip("value:Q", title=self.variable_label, format=display_number_format(self.variable)),
+            alt.Tooltip("value:Q", title=self.variable_label, format=self.number_format),
         ]
         # Several years in the response (none filtered, or several) are drawn as separate
         # lines rather than one line zigzagging between them.

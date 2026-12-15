@@ -8,7 +8,6 @@ import altair as alt
 
 from cpra.mp.data.dimensions import DIMENSIONS
 from cpra.mp.data.visualizations.base import DatasetVisualization
-from cpra.mp.data.visualizations.display import display_number_format
 
 # Discrete channels a compared dimension can be mapped onto, in the order they're used.
 # Vega-Lite stacks bar segments by the combination of discrete channels present, so the
@@ -187,7 +186,7 @@ class StackedBar(DatasetVisualization):
                 "_".join(str(i) for i in idx_choice) if idx_choice else "value",
                 type="quantitative",
                 title=", ".join(str(v) for v in val_choice) if val_choice else self.variable_label,
-                format=display_number_format(self.variable),
+                format=self.number_format,
             )
             for val_choice, idx_choice in zip(self.compare_choices, self.compare_choice_indices)
         ]

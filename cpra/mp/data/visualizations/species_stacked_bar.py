@@ -36,7 +36,7 @@ import polars as pl
 
 from cpra.mp.data.analysis.request.errors import RequestError
 from cpra.mp.data.dimensions import DIMENSIONS
-from cpra.mp.data.visualizations.display import display_number_format, display_unit
+from cpra.mp.data.visualizations.display import display_unit
 from cpra.mp.data.visualizations.stacked_bar import StackedBar
 
 SPECIES_DIMENSION = "veg_species_code"
@@ -187,7 +187,7 @@ class SpeciesStackedBar(StackedBar):
         would otherwise reach it with a `datum` one level off.
         """
 
-        number_format = display_number_format(self.variable)
+        number_format = self.number_format
         entries = [f"{json.dumps(self.time_dimension.label)}: datum[{json.dumps(self.time_column)}]"]
         for row in SPECIES.iter_rows(named=True):
             field = f"datum[{json.dumps(row[SPECIES_DIMENSION])}]"

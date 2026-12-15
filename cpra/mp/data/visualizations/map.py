@@ -10,7 +10,6 @@ from cpra.mp.data.legends import LEGENDS, Legend
 from cpra.mp.data.variables import Variable
 from cpra.mp.data.visualizations.base import DatasetVisualization
 from cpra.mp.data.visualizations.display import (
-    display_number_format,
     display_unit,
     to_display,
 )
@@ -1132,7 +1131,7 @@ class Map(DatasetVisualization):
                 "title": f"{title} Difference",
                 "subtitle": display_unit(var),
                 "type": "continuous",
-                "numberFormat": display_number_format(var),
+                "numberFormat": self.number_format,
                 "steps": steps,
             }
 

@@ -10,7 +10,7 @@ from cpra.mp.data.dimensions import DIMENSIONS
 from cpra.mp.data.grids import GRIDS
 from cpra.mp.data.utils import required_columns
 from cpra.mp.data.visualizations.colors import selection_color
-from cpra.mp.data.visualizations.display import display_unit, display_value_expr
+from cpra.mp.data.visualizations.display import display_number_format, display_unit, display_value_expr
 
 # Below this width a chart is drawn compact -- the map's hover popup asks for 352 px, every
 # chart panel for far more. See `DatasetVisualization.compact`.
@@ -836,6 +836,19 @@ class DatasetVisualization:
         if self.variable is not None:
             return self.variable.label
         return resolved.meta.label if resolved is not None else "Value"
+
+    @cached_property
+    def number_format(self):
+        """The d3 format string for this visualization's values: the analysis's own
+        `Meta.display_number_format` when it declares one, else the variable's (see
+        `display.display_number_format`). A chain takes its FIRST stage's, as
+        `result_label` does, so `lnd_conf,diff` shows its difference at `lnd_conf`'s
+        precision.
+        """
+        resolved = self.resolved_analysis
+        if resolved is not None and resolved.meta.display_number_format is not None:
+            return resolved.meta.display_number_format
+        return display_number_format(self.variable)
 
     @cached_property
     def title(self):

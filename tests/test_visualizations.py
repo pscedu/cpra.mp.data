@@ -486,6 +486,34 @@ class TestTimeAxisGate:
         assert TimeSeriesLine(**ANNUAL_VECTOR, analysis="lnd_conf").collapsed_time_column is None
 
 
+class TestNumberFormat:
+    """`Visualization.number_format` -- the d3 format every chart's tooltips use. An
+    analysis that declares `Meta.display_number_format` overrides its input variable's;
+    `lnd_conf`'s weighted fraction was shown in `lnd_type`'s integer `d`, so every value
+    read `0` or `1` and overlapping lines in a multi-point chart could not be told apart.
+    """
+
+    def test_a_plain_variable_uses_its_own(self):
+        assert TimeSeriesLine(**ANNUAL_VECTOR).number_format == ".1f"
+
+    def test_an_analysis_declaring_one_overrides_the_variable(self):
+        assert TimeSeriesLine(**ANNUAL_VECTOR, analysis="lnd_conf").number_format == ".3f"
+
+    def test_a_chain_takes_its_first_stage(self):
+        viz = TimeSeriesLine(
+            **ANNUAL_VECTOR,
+            analysis="lnd_conf,diff",
+            calendar_year=[2040, 2050],
+            dimension="calendar_year",
+            order="asc",
+        )
+        assert viz.number_format == ".3f"
+
+    def test_an_analysis_declaring_none_keeps_the_variable(self):
+        viz = TimeSeriesLine(**ANNUAL_VECTOR, analysis="lnd_chng", model_group_id=705)
+        assert viz.number_format == ".1f"
+
+
 class TestSpeciesStackedBarNeedsItsVariable:
     """`SpeciesStackedBar.validate` — the chart is a breakdown of one variable's species,
     and every property on it dereferenced the presentation variable without checking there

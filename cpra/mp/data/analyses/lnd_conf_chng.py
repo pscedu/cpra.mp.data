@@ -85,6 +85,8 @@ class LandConfidenceChange(Analysis):
         kind="variable",
         variables=["lnd_type"],
         legend="lnd_conf_chng",
+        # A difference of two `lnd_conf` fractions, so the same 0.005 granularity.
+        display_number_format=".3f",
         result_kind="value",
         subsumed_dimensions=["scenario_id"],
     )

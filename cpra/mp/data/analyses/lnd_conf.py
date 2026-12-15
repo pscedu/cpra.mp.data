@@ -170,6 +170,8 @@ class LandConfidence(Analysis):
         label="Confidence-Weighted Land/Water",
         variables=["lnd_type"],
         legend="lnd_conf",
+        # A weighted fraction whose possible values lie 0.005 apart; see the docstring.
+        display_number_format=".3f",
         result_kind="value",
         kind="variable",
         subsumed_dimensions=["scenario_id"],
