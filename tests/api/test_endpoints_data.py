@@ -1454,6 +1454,14 @@ class TestProjectOverlay:
         drawn_by = [layer["type"] for layer in self.element_layers(client) if self.evaluate(layer["filter"], feature)]
         assert drawn_by == ["fill", "line"]
 
+    def test_every_selected_model_group_reaches_the_tile_function(self, client, vector_data):
+        """Martin reads a repeated query parameter as its last value, so the groups must
+        arrive as one JSON array or all but the last group's projects disappear."""
+        response = client.get(f"{self.QUERY}&projects_model_group_id=800")
+        source_url = response.json()["sources"]["projects"]["url"]
+        query = parse_qs(urlparse(source_url).query)
+        assert [json.loads(value) for value in query["model_group_id"]] == [[1000, 800]]
+
     def test_the_retired_is_overlay_parameter_is_rejected_by_name(self, client, vector_data):
         response = client.get(f"{self.QUERY}&is_overlay=false")
         assert response.status_code == 400

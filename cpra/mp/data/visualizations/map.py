@@ -1,3 +1,4 @@
+import json
 import math
 from functools import cached_property
 from typing import Any, ClassVar, final
@@ -415,13 +416,18 @@ class Map(DatasetVisualization):
     def projects_source(self, model_group_ids: list[int]) -> dict[str, Any]:
         """Generate a projects source definition.
 
+        The IDs go to Martin as one JSON array (`model_group_id=[1000,800]`): Martin
+        hands the tile function its query string as a JSON object, so a repeated
+        `model_group_id` keeps only its last value and every other group's projects
+        vanish from the tiles.
+
         Args:
             model_group_ids: Model group ID(s) for project filtering.
 
         Returns:
             A MapLibre vector source definition for projects.
         """
-        params = urlencode({"model_group_id": model_group_ids}, doseq=True)
+        params = urlencode({"model_group_id": json.dumps(model_group_ids, separators=(",", ":"))})
         return {
             "type": "vector",
             "url": f"{STATIC_TILES_BASE_URL}/f_generate_tile_element_project?{params}",
