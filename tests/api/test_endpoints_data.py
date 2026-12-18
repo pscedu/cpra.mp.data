@@ -1393,6 +1393,73 @@ class TestMapAnalysisTileRouting:
         assert "order=asc" in data_url
 
 
+class TestProjectOverlay:
+    """The project overlay draws every element by its geometry, whatever its project type
+    and however its model group's loader cased `gis_type` -- groups 701/1000/1001 say
+    "polygon"/"line", 800 says "Polygon"/"Line", and a filter on one spelling left the
+    others with nothing on the map but their labels.
+    """
+
+    QUERY = f"/v1/visualizations/map.json?{VECTOR}&calendar_year=2030&projects_model_group_id=1000"
+
+    @staticmethod
+    def evaluate(expression, properties):
+        """The few MapLibre expressions the project filters use, evaluated as MapLibre would."""
+        if not isinstance(expression, list):
+            return expression
+        op, *args = expression
+        evaluate = TestProjectOverlay.evaluate
+        if op == "literal":
+            return args[0]
+        if op == "get":
+            return properties.get(args[0])
+        if op == "coalesce":
+            return next((value for arg in args if (value := evaluate(arg, properties)) is not None), None)
+        if op == "downcase":
+            return evaluate(args[0], properties).lower()
+        if op == "all":
+            return all(evaluate(arg, properties) for arg in args)
+        if op == "!":
+            return not evaluate(args[0], properties)
+        if op == "in":
+            return evaluate(args[0], properties) in evaluate(args[1], properties)
+        left, right = (evaluate(arg, properties) for arg in args)
+        if None in (left, right):
+            return False  # MapLibre's comparisons error on null, and a filter that errors hides the feature
+        return {"==": left == right, "<=": left <= right}[op]
+
+    def element_layers(self, client):
+        response = client.get(self.QUERY)
+        assert response.status_code == 200
+        return [layer for layer in response.json()["layers"] if layer.get("source-layer") == "project_element"]
+
+    @pytest.mark.parametrize("gis_type", ["polygon", "Polygon", "line", "Line", "point", "Point"])
+    @pytest.mark.parametrize("project_type_code", ["BH", "DI", "HR", "MC", "SR", "XX"])
+    def test_every_element_is_drawn(self, client, vector_data, gis_type, project_type_code):
+        feature = {"gis_type": gis_type, "project_type_code": project_type_code, "start_year": 2020}
+        drawn_by = [layer["type"] for layer in self.element_layers(client) if self.evaluate(layer["filter"], feature)]
+        expected = {
+            "polygon": ["fill", "line"],
+            "line": ["line"],
+            "point": ["symbol" if project_type_code == "SR" else "circle"],
+        }
+        assert drawn_by == expected[gis_type.lower()]
+
+    def test_elements_after_the_map_year_are_not_drawn(self, client, vector_data):
+        feature = {"gis_type": "polygon", "project_type_code": "MC", "start_year": 2031}
+        assert not any(self.evaluate(layer["filter"], feature) for layer in self.element_layers(client))
+
+    def test_elements_without_a_start_year_are_drawn_in_every_year(self, client, vector_data):
+        feature = {"gis_type": "polygon", "project_type_code": "MC", "start_year": None}
+        drawn_by = [layer["type"] for layer in self.element_layers(client) if self.evaluate(layer["filter"], feature)]
+        assert drawn_by == ["fill", "line"]
+
+    def test_the_retired_is_overlay_parameter_is_rejected_by_name(self, client, vector_data):
+        response = client.get(f"{self.QUERY}&is_overlay=false")
+        assert response.status_code == 400
+        assert "'is_overlay' has been retired" in response.text
+
+
 class TestChartDataUrlIsFetchable:
     """A chart's emitted `data.url` must not just LOOK right -- it must come back 200.
 

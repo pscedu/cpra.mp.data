@@ -668,162 +668,88 @@ class Map(DatasetVisualization):
             },
         ]
 
-    def project_layers(self, year: int, is_overlay: bool, suffix: str = "") -> list[dict[str, Any]]:
+    def project_layers(self, year: int, suffix: str = "") -> list[dict[str, Any]]:
         """Generate project layer definitions.
+
+        Project elements are drawn by geometry, not by project type: every polygon
+        alike, every line alike, every point alike, in translucent grey so the data
+        beneath shows through. Type only matters for three exceptions: diversion
+        polygon outlines are dashed, diversion and hydrologic restoration lines are
+        dashed, and structural risk reduction is drawn solid dark grey. `gis_type` is
+        compared case-insensitively because model groups were loaded with different
+        casings ("polygon" in some, "Polygon" in others). Elements with no
+        `start_year` are drawn in every year.
 
         Args:
             year: The year filter for projects.
-            is_overlay: Whether to render as overlay style.
             suffix: Optional suffix for layer IDs.
 
         Returns:
-            A list of layer definitions for various project types.
+            A list of layer definitions for project elements and labels.
         """
-        year_filter = ["<=", ["get", "start_year"], year]
+        year_filter = ["<=", ["coalesce", ["get", "start_year"], year], year]
+        project_type = ["get", "project_type_code"]
+        stroke_color = self.linear_zoom("rgba(0, 0, 0, 0.1)", "rgba(0, 0, 0, 0.25)")
+        stroke_width = self.linear_zoom(1, 2)
+        fill_color = self.linear_zoom("rgba(0, 0, 0, 0.07)", "rgba(0, 0, 0, 0.15)")
+        dashed = [2, 1]
 
-        def overlay(yes, no):
-            return yes if is_overlay else no
-
-        def project_layer(gis_type: str, project_type_code: str, layer_type: str):
+        def element_layer(name: str, layer_type: str, gis_type: str, *conditions: list[Any]) -> dict[str, Any]:
             return {
-                "id": f"project-{gis_type.lower()}-{project_type_code.lower()}-{layer_type}{suffix}",
+                "id": f"project-{name}{suffix}",
                 "type": layer_type,
                 "source": "projects",
                 "source-layer": "project_element",
                 "filter": [
                     "all",
-                    ["==", ["get", "gis_type"], gis_type],
-                    ["==", ["get", "project_type_code"], project_type_code],
+                    ["==", ["downcase", ["get", "gis_type"]], gis_type],
+                    *conditions,
                     year_filter,
                 ],
             }
 
-        overlay_stroke_color = self.linear_zoom("rgba(0, 0, 0, 0.1)", "rgba(0, 0, 0, 0.25)")
-        overlay_stroke_width = self.linear_zoom(1, 2)
-        overlay_fill_color = self.linear_zoom("rgba(0, 0, 0, 0.07)", "rgba(0, 0, 0, 0.15)")
+        def has_type(*codes: str) -> list[Any]:
+            return ["in", project_type, ["literal", list(codes)]]
+
+        def lacks_type(*codes: str) -> list[Any]:
+            return ["!", has_type(*codes)]
 
         return [
-            # Diversion polygon fill
             {
-                **project_layer("Polygon", "DI", "fill"),
+                **element_layer("polygon-fill", "fill", "polygon"),
+                "paint": {"fill-color": fill_color},
+            },
+            {
+                **element_layer("polygon-outline", "line", "polygon", lacks_type("DI")),
+                "paint": {"line-color": stroke_color, "line-width": stroke_width},
+            },
+            {
+                **element_layer("polygon-outline-dashed", "line", "polygon", has_type("DI")),
+                "paint": {"line-color": stroke_color, "line-dasharray": dashed, "line-width": stroke_width},
+            },
+            {
+                **element_layer("line", "line", "line", lacks_type("DI", "HR", "SR")),
+                "paint": {"line-color": stroke_color, "line-width": stroke_width},
+            },
+            {
+                **element_layer("line-dashed", "line", "line", has_type("DI", "HR")),
+                "paint": {"line-color": stroke_color, "line-dasharray": dashed, "line-width": stroke_width},
+            },
+            {
+                **element_layer("line-sr", "line", "line", has_type("SR")),
+                "paint": {"line-color": "#404042", "line-width": self.linear_zoom(2, 5)},
+            },
+            {
+                **element_layer("point", "circle", "point", lacks_type("SR")),
                 "paint": {
-                    "fill-color": overlay(overlay_fill_color, "#000000"),
-                    "fill-opacity": overlay(1, 0),
+                    "circle-color": fill_color,
+                    "circle-radius": self.linear_zoom(1, 3),
+                    "circle-stroke-color": stroke_color,
+                    "circle-stroke-width": stroke_width,
                 },
             },
-            # Diversion polygon line
             {
-                **project_layer("Polygon", "DI", "line"),
-                "paint": {
-                    "line-color": overlay(overlay_stroke_color, "#ed6731"),
-                    "line-dasharray": [2, 1],
-                    "line-width": overlay(overlay_stroke_width, self.linear_zoom(1, 3)),
-                },
-            },
-            # Landbridge polygon fill
-            {
-                **project_layer("Polygon", "LB", "fill"),
-                "paint": {"fill-color": overlay(overlay_fill_color, "#5C913A")},
-            },
-            # Landbridge polygon line
-            {
-                **project_layer("Polygon", "LB", "line"),
-                "paint": {
-                    "line-color": overlay_stroke_color,
-                    "line-width": overlay_stroke_width,
-                },
-                "layout": {"visibility": overlay("visible", "none")},
-            },
-            # Marsh creation polygon fill
-            {
-                **project_layer("Polygon", "MC", "fill"),
-                "paint": overlay(
-                    {"fill-color": overlay_fill_color},
-                    {"fill-pattern": "green-dots"},
-                ),
-            },
-            # Marsh creation polygon line
-            {
-                **project_layer("Polygon", "MC", "line"),
-                "paint": {
-                    "line-color": overlay_stroke_color,
-                    "line-width": overlay_stroke_width,
-                },
-                "layout": {"visibility": overlay("visible", "none")},
-            },
-            # Bank stabilization line
-            {
-                **project_layer("Line", "BS", "line"),
-                "paint": {
-                    "line-color": overlay(overlay_stroke_color, "#D9A73B"),
-                    "line-width": overlay(overlay_stroke_width, self.linear_zoom(2, 5)),
-                },
-            },
-            # Structural risk reduction line
-            {
-                **project_layer("Line", "SR", "line"),
-                "paint": {
-                    "line-color": "#404042",
-                    "line-width": self.linear_zoom(2, 5),
-                },
-            },
-            # Diversion line
-            {
-                **project_layer("Line", "DI", "line"),
-                "paint": {
-                    "line-color": overlay(overlay_stroke_color, "#ED6731"),
-                    "line-dasharray": [2, 1],
-                    "line-width": overlay(overlay_stroke_width, self.linear_zoom(2, 6.75)),
-                },
-            },
-            # Hydrologic restoration line
-            {
-                **project_layer("Line", "HR", "line"),
-                "paint": {
-                    "line-color": overlay(overlay_stroke_color, "#1DBEF0"),
-                    "line-dasharray": [2, 1],
-                    "line-width": overlay(overlay_stroke_width, self.linear_zoom(2, 6.75)),
-                },
-            },
-            # Ridge restoration line
-            {
-                **project_layer("Line", "RR", "line"),
-                "paint": {
-                    "line-color": overlay(overlay_stroke_color, "#1C4E7F"),
-                    "line-width": overlay(overlay_stroke_width, self.linear_zoom(1.5, 2.5)),
-                },
-            },
-            # Shoreline protection line
-            {
-                **project_layer("Line", "SP", "line"),
-                "paint": {
-                    "line-color": overlay(overlay_stroke_color, "#19A598"),
-                    "line-width": overlay(overlay_stroke_width, self.linear_zoom(3, 4.5)),
-                },
-            },
-            # Diversion point
-            {
-                **project_layer("Point", "DI", "circle"),
-                "paint": {
-                    "circle-color": overlay(overlay_fill_color, "#FFFFFF"),
-                    "circle-radius": overlay(self.linear_zoom(1, 3), self.linear_zoom(2, 5)),
-                    "circle-stroke-color": overlay(overlay_stroke_color, "#ED6731"),
-                    "circle-stroke-width": overlay(overlay_stroke_width, self.linear_zoom(1.5, 4)),
-                },
-            },
-            # Hydrologic restoration point
-            {
-                **project_layer("Point", "HR", "circle"),
-                "paint": {
-                    "circle-color": overlay(overlay_fill_color, "#FFFFFF"),
-                    "circle-radius": overlay(self.linear_zoom(1, 3), self.linear_zoom(2, 5)),
-                    "circle-stroke-color": overlay(overlay_stroke_color, "#1DBEF0"),
-                    "circle-stroke-width": overlay(overlay_stroke_width, self.linear_zoom(1.5, 4)),
-                },
-            },
-            # Structural risk reduction point
-            {
-                **project_layer("Point", "SR", "symbol"),
+                **element_layer("point-sr", "symbol", "point", has_type("SR")),
                 "paint": {"icon-opacity": 1},
                 "layout": {
                     "icon-allow-overlap": True,
@@ -946,7 +872,6 @@ class Map(DatasetVisualization):
         model_group_id = self.params.get("model_group_id", [])
 
         uses_ramp = self._uses_difference_ramp()
-        is_overlay = self.params.get("is_overlay", True)
 
         # Insert data layers after "initial-conditions-water" so they render
         # below levees, roads, and labels.
@@ -1020,7 +945,7 @@ class Map(DatasetVisualization):
             style["sources"]["projects"] = self.projects_source(projects_model_group_id)
             project_insert_idx = insert_idx + len(data_layers)
             project_year = calendar_year[0] if calendar_year else calendar_day[0].year
-            for i, layer in enumerate(self.project_layers(project_year, is_overlay)):
+            for i, layer in enumerate(self.project_layers(project_year)):
                 style["layers"].insert(project_insert_idx + i, layer)
 
         # If the water overlay is requested, move the initial conditions water layer to

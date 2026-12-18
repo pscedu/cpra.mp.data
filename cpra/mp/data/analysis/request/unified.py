@@ -152,6 +152,7 @@ RETIRED_PARAMS = {
     "summarize_aggregate": "a 'project' step's `aggregate`",
     "summarize_grid_cell": "a 'filter' step naming `grid_cell`, placed after the 'project' step",
     "unpivot": "nothing -- data is already served in long format (grid_cell/value columns); the parameter was already a documented no-op",
+    "is_overlay": "nothing -- map projects are always drawn as the translucent overlay",
     # The generic calculate entries used to arrive as indexed, dotted query parameters
     # (`calculate.1.expression=...`). There is no flat spelling for `calculate` at all
     # anymore -- and note that `step.1.calculate...` is NOT one of these: the check below
