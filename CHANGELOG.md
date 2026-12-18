@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.67.0](https://github.com/pscedu/cpra.mp.data/compare/v0.66.2...v0.67.0) (2026-12-18)
+
+
+### Features
+
+* **visualizations:** hide no data in map legends ([33275ff](https://github.com/pscedu/cpra.mp.data/commit/33275ff8c6bd2191b632a2a34400a2c7fbe64db7))
+
+
+### Bug Fixes
+
+* **structure:** update lnd_conf legend language ([3c5a797](https://github.com/pscedu/cpra.mp.data/commit/3c5a797172e207d57e694304e5411badf6f185e6))
+
 ## [0.66.2](https://github.com/pscedu/cpra.mp.data/compare/v0.66.1...v0.66.2) (2026-12-18)
 
 
