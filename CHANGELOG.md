@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.66.2](https://github.com/pscedu/cpra.mp.data/compare/v0.66.1...v0.66.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* **structure:** rename Plan Implementation Scenario to Model Group ([b5e9c18](https://github.com/pscedu/cpra.mp.data/commit/b5e9c18185c9b5e987f7118edb39781076127f56))
+
 ## [0.66.1](https://github.com/pscedu/cpra.mp.data/compare/v0.66.0...v0.66.1) (2026-12-18)
 
 
