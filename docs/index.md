@@ -634,9 +634,9 @@ Legends determine the breakpoints and colors used to map a variable.
 | --- | --- | --- |
 | No Data | #00000000 | 0.0 |
 | Water, high confidence | #ffffff | 0.001 |
-| Water, less confident | #a0eed9 | 0.499 |
+| Water, less confidence | #a0eed9 | 0.499 |
 | Uncertain | #ff00c5 | 0.501 |
-| Land, less confident | #e0a859 | 0.999 |
+| Land, less confidence | #e0a859 | 0.999 |
 | Land, high confidence | #a87000 |  |
 
 
@@ -876,11 +876,11 @@ reads as.
 | Saltgrass | #ffff99 | 12.0 |
 | Bottomland Hardwood Forest + Swamp Forest | #005a00 | 13.0 |
 | Barrier Island Vegetation | #ff80ff | 14.0 |
-| No Data | #ffffff | 300.0 |
+| No Data | #00000000 | 300.0 |
 | Unvegetated | #7f5f1e | 400.0 |
 | No Data | #00000000 | 500.0 |
 | Flotant | #8cf0f0 | 9999.0 |
-| No Data | #ffffff |  |
+| No Data | #00000000 |  |
 
 
 ### `veg_area` Legend

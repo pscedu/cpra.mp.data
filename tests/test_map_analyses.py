@@ -252,12 +252,24 @@ class TestLegendSortOrder:
         assert metadata["title"] == "Confidence-Weighted Land Change"
         levels = ["Lowest", "Low", "High", "Highest"]
         assert [step["label"] for step in metadata["steps"]] == [
-            "No Data",
             "Highest confidence no change (stays land)",
             *(f"{level} confidence land loss" for level in levels),
             "Highest confidence no change (stays water)",
             *(f"{level} confidence land gain" for level in levels),
         ]
+
+    def test_the_key_leaves_out_no_data_but_the_legend_keeps_it(self):
+        """`No Data` bands are transparent, so the key hides them; the tiles still need them
+        to keep the nodata fill out of the first class."""
+        for analysis in ("lnd_conf", "lnd_chng"):
+            labels = [step["label"] for step in self._metadata(analysis)["steps"]]
+            assert "No Data" not in labels
+            assert "No Data" in LEGENDS[analysis].break_points["label"].to_list()
+
+    def test_a_variable_key_leaves_out_no_data(self):
+        metadata = Map(variable="vct", grid="veg_grid_cell_v001", time_unit="annual")._get_legend_metadata(False)
+        labels = [step["label"] for step in metadata["steps"]]
+        assert labels and "No Data" not in labels
 
     def test_sorting_the_key_leaves_the_legend_itself_in_break_point_order(self):
         """Tile colorizing (`colorize_pixels`) and `/v1/legends.json` read
@@ -268,14 +280,17 @@ class TestLegendSortOrder:
 
     def test_a_legend_without_sort_keeps_its_order(self):
         metadata = self._metadata("lnd_chng")
-        expected = [row["label"] for row in LEGENDS["lnd_chng"].break_points.iter_rows(named=True)]
+        expected = [
+            row["label"] for row in LEGENDS["lnd_chng"].break_points.iter_rows(named=True) if row["label"] != "No Data"
+        ]
         assert [step["label"] for step in metadata["steps"]] == expected
 
     def test_lnd_conf_chng_key_is_laid_out_like_the_design(self):
         metadata = self._metadata("lnd_conf_chng")
-        # Still a discrete legend with its full step list, for a client that ignores `layout`.
+        # Still a discrete legend with its full step list (less `No Data`), for a client that
+        # ignores `layout`.
         assert metadata["type"] == "discrete"
-        assert len(metadata["steps"]) == len(LEGENDS["lnd_conf_chng"].break_points)
+        assert len(metadata["steps"]) == len(LEGENDS["lnd_conf_chng"].break_points) - 1
 
         rows = metadata["layout"]["rows"]
         assert [(row["kind"], row["left"], row["right"]) for row in rows] == [

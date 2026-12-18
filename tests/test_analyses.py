@@ -245,13 +245,13 @@ class TestRegistry:
         bounds = [b for b in legend.break_points["upper_bound"].to_list() if b is not None]
         assert [labels[int(np.digitize(f, bounds))] for f in fractions] == [
             "Water, high confidence",
-            "Water, less confident",
-            "Water, less confident",
+            "Water, less confidence",
+            "Water, less confidence",
             "Uncertain",
             "Uncertain",
             "Uncertain",
-            "Land, less confident",
-            "Land, less confident",
+            "Land, less confidence",
+            "Land, less confidence",
             "Land, high confidence",
             "Land, high confidence",
         ]

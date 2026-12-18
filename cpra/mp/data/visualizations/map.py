@@ -16,6 +16,7 @@ from cpra.mp.data.visualizations.display import (
 )
 
 # Used when feature IDs are too sparse for array indexing.
+NO_DATA_LABEL = "No Data"
 COLOR_OBJECT_EXPR = ["coalesce", ["get", ["to-string", ["id"]], ["global-state", "colors"]], "transparent"]
 # Used when feature IDs are compact integers (1..N); avoids string conversion and hash lookup.
 COLOR_ARRAY_EXPR = ["coalesce", ["at", ["id"], ["global-state", "colors"]], "transparent"]
@@ -1079,8 +1080,12 @@ class Map(DatasetVisualization):
         if "sort" in break_points.columns and break_points["sort"].is_not_null().any():
             break_points = break_points.sort("sort", nulls_last=True, maintain_order=True)
 
+        # `No Data` bands stay in `break_points` -- without one, `colorize_pixels` paints the
+        # nodata fill in the first class's color -- but are left out of the key: they are
+        # transparent, so the map shows the basemap there and the swatch would only look
+        # like whichever white class sits next to it.
         steps = []
-        for row in break_points.iter_rows(named=True):
+        for row in break_points.filter(pl.col("label") != NO_DATA_LABEL).iter_rows(named=True):
             step = {"color": _key_color(row)}
             if "label" in row and row["label"] is not None:
                 step["label"] = row["label"]
