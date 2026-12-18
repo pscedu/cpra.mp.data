@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.66.1](https://github.com/pscedu/cpra.mp.data/compare/v0.66.0...v0.66.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **visualizations:** send multiple project model groups as an array ([0095fa1](https://github.com/pscedu/cpra.mp.data/commit/0095fa177e717aac4c74a6e0b7788bf486835d2b))
+
 ## [0.66.0](https://github.com/pscedu/cpra.mp.data/compare/v0.65.1...v0.66.0) (2026-12-18)
 
 
