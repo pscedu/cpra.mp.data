@@ -317,7 +317,7 @@ class TestDifferenceSubtitle:
     def test_a_difference_is_subtitled_with_its_operands(self, cls):
         title = self._title(cls, **self.DIFF)
         assert title["text"].endswith(" Difference")
-        assert title["subtitle"] == ["Plan Implementation Scenario: 706 − 705"]
+        assert title["subtitle"] == ["Model Group: 706 − 705"]
         assert "containerSize()" in title["limit"]["expr"]
 
     def test_no_analysis_keeps_a_plain_title(self):

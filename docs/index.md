@@ -12,7 +12,7 @@ A hierarchy of dimensions is used to store and catalog Parquet and COG files. Th
 | Variable | variable | dataset | String | True |  |  | sal |
 | Time Unit | time_unit | dataset | String | True |  |  | daily |
 | Grid | grid | dataset | String | True |  |  | hydro_compartment_v001 |
-| Plan Implementation Scenario | model_group_id | partition | Int32 | True | 0 | 999 | 500 |
+| Model Group | model_group_id | partition | Int32 | True | 0 | 999 | 500 |
 | Environmental Scenario | scenario_id | partition | Int32 | True | 0 | 100 | 7 |
 | Aggregate Type | aggregate_type | partition | String | False |  |  | 2_wk_max |
 | Annual Exceedance Probability | aep | partition | Float32 | False |  |  | 2 |
