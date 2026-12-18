@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.66.0](https://github.com/pscedu/cpra.mp.data/compare/v0.65.1...v0.66.0) (2026-12-18)
+
+
+### Features
+
+* **visualizations:** style all project types in the map ([8becd49](https://github.com/pscedu/cpra.mp.data/commit/8becd49957a344a404aa81232c146d48771f4479))
+
 ## [0.65.1](https://github.com/pscedu/cpra.mp.data/compare/v0.65.0...v0.65.1) (2026-12-15)
 
 
