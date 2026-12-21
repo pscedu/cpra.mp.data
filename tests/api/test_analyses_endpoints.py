@@ -1081,7 +1081,7 @@ class TestAnalysesCatalogOutput:
         assert output["grid_type"] == "raster"
         assert output["time_unit"] == "annual"
         assert output["shape"] == "band_wide"
-        assert output["label"] == "Land Type Plus"
+        assert output["label"] == "Land Type + Water Depth"
         assert output["legend"] == "lnd_type_plus"
         assert output["result_kind"] == "category"
         assert output["collapsed_dimensions"] == ["aggregate_type"]

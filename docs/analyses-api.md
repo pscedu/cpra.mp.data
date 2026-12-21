@@ -118,7 +118,7 @@ analysis that fixes its own inputs**:
 ```json
 {
   "name": "lnd_type_plus",
-  "label": "Land Type Plus",
+  "label": "Land Type + Water Depth",
   "kind": "variable",
   "variables": null,
   "legend": "lnd_type_plus",
@@ -132,7 +132,7 @@ analysis that fixes its own inputs**:
     "time_column": "calendar_year",
     "value_columns": ["value"],
     "variables": [null],
-    "label": "Land Type Plus",
+    "label": "Land Type + Water Depth",
     "legend": "lnd_type_plus",
     "result_kind": "category",
     "collapsed_dimensions": ["aggregate_type"]

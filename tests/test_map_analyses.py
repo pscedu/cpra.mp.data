@@ -585,7 +585,7 @@ class TestFixedInputAnalysisVisualization:
     def test_the_legend_and_title_come_from_the_analysis_not_a_stand_in_variable(self):
         m = self._map()
         assert m._legend_name() == "lnd_type_plus"
-        assert m._get_legend_metadata()["title"] == "Land Type Plus"
+        assert m._get_legend_metadata()["title"] == "Land Type + Water Depth"
 
     def test_an_unknown_analysis_name_is_left_for_the_registry_to_reject(self):
         from cpra.mp.data.analyses import UnknownAnalysisError

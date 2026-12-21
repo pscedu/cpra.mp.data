@@ -222,7 +222,7 @@ def _ordered_intersection(*sequences: list[str]) -> list[str]:
 class LndTypePlus(Analysis):
     Meta = AnalysisMeta(
         name="lnd_type_plus",
-        label="Land Type Plus",
+        label="Land Type + Water Depth",
         # `None`, not a variable list: this field says which dataset an analysis that
         # reads the caller's dataset is meaningful for, and this one has no caller-chosen
         # dataset to qualify -- its inputs are fixed in `pipeline()` below, which
