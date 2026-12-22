@@ -58,7 +58,11 @@ Variables represent a type of model output. Each variable has a single data type
 | Flood Depth | flood_depth_ft | clara |  | Float32 | clara_grid_cell | decadal | ft |  |  | .1f |  | flood_depth |  | aep, pumping_id, fragility_scenario, population_variant, clara_variant, percentile | -15 |
 | Habitat Suitability Index | hsi | icm | hsi | Float32 | veg_grid_cell | annual |  |  |  | .2f |  | hsi |  | species_code | -1 |
 | Flow into Marsh | flom | icm | hydro | Float32 | hydro_compartment | daily |  |  |  |  |  |  |  | aggregate_type | 1 |
+<<<<<<< HEAD
 | Salinity | sal | icm | hydro | Float32 | hydro_compartment | daily, monthly, annual | ppt |  |  | .2f | 1 | sal |  | aggregate_type | -10 |
+=======
+| Salinity | sal | icm | hydro | Float32 | hydro_compartment | daily, monthly, annual | ppt |  |  | .2f | 2 | sal |  | aggregate_type | -10 |
+>>>>>>> 6b3c301 (docs: update tables to reflect current data structure)
 | Sediment Accumulation in Open Water | sedacc | icm | hydro | Float32 | hydro_compartment | daily, annual | g/m2/yr |  |  | d |  |  |  | aggregate_type | -1 |
 | Sediment Accumulation at Marsh Edge | sedacc_marshedge | icm | hydro | Float32 | hydro_compartment | daily, annual | g/m2/yr |  |  | d |  |  |  | aggregate_type | -1 |
 | Sediment Accumulation at Marsh Interior | sedacc_marshint | icm | hydro | Float32 | hydro_compartment | daily, annual | g/m2/yr |  |  | d |  |  |  | aggregate_type | -1 |
