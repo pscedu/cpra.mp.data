@@ -13,7 +13,7 @@ A hierarchy of dimensions is used to store and catalog Parquet and COG files. Th
 | Time Unit | time_unit | dataset | String | True |  |  | daily |
 | Grid | grid | dataset | String | True |  |  | hydro_compartment_v001 |
 | Model Group | model_group_id | partition | Int32 | True | 0 | 999 | 500 |
-| Environmental Scenario | scenario_id | partition | Int32 | True | 0 | 100 | 7 |
+| Future Scenario | scenario_id | partition | Int32 | True | 0 | 100 | 7 |
 | Aggregate Type | aggregate_type | partition | String | False |  |  | 2_wk_max |
 | Annual Exceedance Probability | aep | partition | Float32 | False |  |  | 2 |
 | Synthetic Storm ID | storm_id | partition | Int32 | False | 1 | 1000 | 182 |
@@ -58,7 +58,7 @@ Variables represent a type of model output. Each variable has a single data type
 | Flood Depth | flood_depth_ft | clara |  | Float32 | clara_grid_cell | decadal | ft |  |  | .1f |  | flood_depth |  | aep, pumping_id, fragility_scenario, population_variant, clara_variant, percentile | -15 |
 | Habitat Suitability Index | hsi | icm | hsi | Float32 | veg_grid_cell | annual |  |  |  | .2f |  | hsi |  | species_code | -1 |
 | Flow into Marsh | flom | icm | hydro | Float32 | hydro_compartment | daily |  |  |  |  |  |  |  | aggregate_type | 1 |
-| Salinity | sal | icm | hydro | Float32 | hydro_compartment | daily, monthly, annual | ppt |  |  | .1f | 1 | sal |  | aggregate_type | -10 |
+| Salinity | sal | icm | hydro | Float32 | hydro_compartment | daily, monthly, annual | ppt |  |  | .2f | 1 | sal |  | aggregate_type | -10 |
 | Sediment Accumulation in Open Water | sedacc | icm | hydro | Float32 | hydro_compartment | daily, annual | g/m2/yr |  |  | d |  |  |  | aggregate_type | -1 |
 | Sediment Accumulation at Marsh Edge | sedacc_marshedge | icm | hydro | Float32 | hydro_compartment | daily, annual | g/m2/yr |  |  | d |  |  |  | aggregate_type | -1 |
 | Sediment Accumulation at Marsh Interior | sedacc_marshint | icm | hydro | Float32 | hydro_compartment | daily, annual | g/m2/yr |  |  | d |  |  |  | aggregate_type | -1 |
@@ -642,23 +642,19 @@ Legends determine the breakpoints and colors used to map a variable.
 
 ### `lnd_conf_chng` Legend
 
-`Key Color`, where set, is the swatch the legend key shows instead of `Color`: the
-"stays land" class is transparent on the map, so the key shows the basemap land gray it
-reads as.
-
 | Label | Color | Upper Bound | Sort | Row | Key Color |
 | --- | --- | --- | --- | --- | --- |
 | No Data | #00000000 | -1.001 | 0 |  |  |
-| Highest confidence land loss | #153d64 | -0.95 | 5 | 1 |  |
-| High confidence land loss | #215c98 | -0.54 | 4 | 1 |  |
-| Low confidence land loss | #4d93d9 | -0.46 | 3 | 1 |  |
-| Lowest confidence land loss | #94b5d9 | -0.04 | 2 | 1 |  |
+| Highest confidence land loss | #185d77 | -0.95 | 5 | 1 |  |
+| High confidence land loss | #4591ac | -0.54 | 4 | 1 |  |
+| Low confidence land loss | #8fc3d8 | -0.46 | 3 | 1 |  |
+| Lowest confidence land loss | #cce4fd | -0.04 | 2 | 1 |  |
 | Highest confidence no change (stays land) | #00000000 | 0.0 | 1 | 1 | #d6d6d6 |
 | Highest confidence no change (stays water) | #00000000 | 0.04 | 6 | 3 |  |
-| Lowest confidence land gain | #daf2d0 | 0.46 | 7 | 3 |  |
-| Low confidence land gain | #8ed973 | 0.54 | 8 | 3 |  |
-| High confidence land gain | #4ea72e | 0.95 | 9 | 3 |  |
-| Highest confidence land gain | #3c7d22 |  | 10 | 3 |  |
+| Lowest confidence land gain | #eaf0ad | 0.46 | 7 | 3 |  |
+| Low confidence land gain | #bdd36b | 0.54 | 8 | 3 |  |
+| High confidence land gain | #8ba431 | 0.95 | 9 | 3 |  |
+| Highest confidence land gain | #265118 |  | 10 | 3 |  |
 
 
 #### `lnd_conf_chng` Layout
