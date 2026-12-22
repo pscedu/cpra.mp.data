@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.67.1](https://github.com/pscedu/cpra.mp.data/compare/v0.67.0...v0.67.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **analyses:** update label for lnd_type_plus ([532c93f](https://github.com/pscedu/cpra.mp.data/commit/532c93f119f6d55b8b5958a899943b26df9e4c8d))
+* **structure:** update salinity number formatting ([9083f83](https://github.com/pscedu/cpra.mp.data/commit/9083f8361ff5c537dd607824e55be3613159e495))
+
 ## [0.67.0](https://github.com/pscedu/cpra.mp.data/compare/v0.66.2...v0.67.0) (2026-12-18)
 
 
