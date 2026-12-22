@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.67.2](https://github.com/pscedu/cpra.mp.data/compare/v0.67.1...v0.67.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **structure:** increase float precision for sal downloads ([4e8b4b8](https://github.com/pscedu/cpra.mp.data/commit/4e8b4b8437ab638be1ae6a73830789ff39bac208))
+
+
+### Documentation
+
+* update tables to reflect current data structure ([f6e3716](https://github.com/pscedu/cpra.mp.data/commit/f6e3716d4f0e5c03762a2bbe72e0e0efb3a7023f))
+
 ## [0.67.1](https://github.com/pscedu/cpra.mp.data/compare/v0.67.0...v0.67.1) (2026-12-22)
 
 
