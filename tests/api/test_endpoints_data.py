@@ -20,6 +20,7 @@ from shapely.geometry import box
 from cpra.mp.data import config
 from cpra.mp.data.analysis.execution import fold as fold_module
 from cpra.mp.data.tabular import write_parquet
+from cpra.mp.data.variables import VARIABLES
 from cpra.mp.data.visualizations.time_series_line import TimeSeriesLine
 from tests.api.conftest import SEDIMENT_DYNAMICS_DATA_YEARS
 from tests.factories import (
@@ -178,7 +179,8 @@ def gradient_raster_with_zones(base_path, crosswalk_path, monkeypatch):
 
 
 class TestFloatPrecision:
-    """sal's structure row sets `float_precision`, so its CSV is rounded on the way out.
+    """A variable's `float_precision` rounds its CSV on the way out. Each test sets the
+    precision it checks, so editing `variables.csv` doesn't break them.
 
     Checked as text rather than through `pl.read_csv`: the point is the bytes the client
     receives, and a reader would parse "12.3" and "12.3456" into indistinguishable floats.
@@ -189,7 +191,8 @@ class TestFloatPrecision:
     # needed since there's no other shape left to ask for.
     QUERY = "&select=calendar_day,grid_cell,value"
 
-    def test_csv_values_are_rounded_to_one_decimal(self, client, salinity_data):
+    def test_csv_values_are_rounded_to_one_decimal(self, client, salinity_data, monkeypatch):
+        monkeypatch.setattr(VARIABLES["sal"], "float_precision", 1)
         response = client.get(f"/v1/data.csv?{SALINITY}{self.QUERY}")
         assert response.status_code == 200
         rows = response.text.strip().splitlines()
@@ -207,8 +210,9 @@ class TestFloatPrecision:
         # An integer, not "1": unpivoting a vector grid reports `grid_cell` as the cell ID.
         assert df.filter(pl.col("grid_cell") == 1)["value"].to_list() == SALINITY_VALUES
 
-    def test_an_unrounded_variable_is_unaffected(self, client, vector_data):
-        """ssf sets no precision, so its floats are written at full width."""
+    def test_an_unrounded_variable_is_unaffected(self, client, vector_data, monkeypatch):
+        """A variable with no precision has its floats written at full width."""
+        monkeypatch.setattr(VARIABLES["ssf"], "float_precision", None)
         response = client.get(f"/v1/data.csv?{VECTOR}&grid_cell=1&select=value")
         assert response.status_code == 200
         assert response.text.strip().splitlines()[1:] == ["2030.01", "2040.01"]
